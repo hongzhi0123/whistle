@@ -1,14 +1,14 @@
-.w-switch-btn .glyphicon-stop {
+.w-switch-btn .bi-x-circle {
   color: var(--c-risk);
 }
 
-.w-switch-btn .w-disabled .glyphicon-stop,
-.w-switch-btn .w-pause .glyphicon-stop,
-.w-switch-btn .w-pause.glyphicon-stop,
-.w-switch-btn .w-menu-item .glyphicon-stop,
-.w-switch-btn .w-disabled .glyphicon-minus-sign,
-.w-switch-btn .w-pause .glyphicon-minus-sign,
-.w-switch-btn .w-menu-item .glyphicon-minus-sign {
+.w-switch-btn .w-disabled .bi-x-circle,
+.w-switch-btn .w-pause .bi-x-circle,
+.w-switch-btn .w-pause.bi-x-circle,
+.w-switch-btn .w-menu-item .bi-x-circle,
+.w-switch-btn .w-disabled .bi-dash-circle,
+.w-switch-btn .w-pause .bi-dash-circle,
+.w-switch-btn .w-menu-item .bi-dash-circle {
   color: var(--c-disabled) !important;
 }
 

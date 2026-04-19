@@ -1,5 +1,6 @@
 var $ = require('jquery');
 var React = require('react');
+var { useState, useEffect, useRef, useCallback } = require('react');
 var util = require('./util');
 var storage = require('./storage');
 var Divider = require('./divider');
@@ -15,8 +16,8 @@ var getWidth = function (vertical) {
   return Math.max(Math.floor(docElem.clientWidth / 3), 572);
 };
 
-var Network = React.createClass({
-  getInitialState: function () {
+var Network = (props) => {
+  var [state, setState] = useState(() => {
     var dockToBottom = storage.get('dockToBottom');
     if (dockToBottom == null && /[&#?]dockToBottom=true(?:&|$|#)/.test(window.location.search)) {
       dockToBottom = true;
@@ -25,89 +26,105 @@ var Network = React.createClass({
       dockToBottom: dockToBottom,
       rightWidth: getWidth(dockToBottom)
     };
-  },
-  componentDidMount: function () {
-    var self = this;
-    $(window)
-      .on('keydown', function (e) {
-        if (self.props.hide) {
-          return;
+  });
+  
+  var dividerRef = useRef();
+
+  var onDockChange = useCallback(() => {
+    var dockToBottom = !state.dockToBottom;
+    storage.set('dockToBottom', dockToBottom ? 1 : '');
+    setState(prevState => ({
+      dockToBottom: dockToBottom,
+      rightWidth: getWidth(dockToBottom)
+    }));
+    
+    // Execute after state update
+    setTimeout(() => {
+      if (dividerRef.current && typeof dividerRef.current.reset === 'function') {
+        dividerRef.current.reset();
+      }
+      var elems = document.querySelectorAll('.w-detail .w-divider');
+      elems.forEach(function (elem) {
+        if (window.MouseEvent) {
+          elem.dispatchEvent(new MouseEvent('dblclick', {
+            bubbles: true,
+            cancelable: true,
+            view: window
+          }));
         }
-        if ((e.ctrlKey || e.metaKey) && e.keyCode == 68) {
-          if (
-            !util.isFocusEditor() &&
-            !$(e.target).closest('.w-frames-list').length
-          ) {
-            var modal = self.props.modal;
-            if (e.shiftKey) {
-              if (modal && modal.removeUnselectedItems()) {
-                self.setState({});
-              }
-            } else {
-              if (modal && modal.removeSelectedItems()) {
-                self.setState({});
-              }
+      });
+    }, 0);
+  }, [state.dockToBottom]);
+
+  useEffect(() => {
+    var handlerKeyDown = function (e) {
+      if (props.hide) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.keyCode == 68) {
+        if (
+          !util.isFocusEditor() &&
+          !$(e.target).closest('.w-frames-list').length
+        ) {
+          var modal = props.modal;
+          if (e.shiftKey) {
+            if (modal && modal.removeUnselectedItems()) {
+              setState(prev => ({...prev}));
+            }
+          } else {
+            if (modal && modal.removeSelectedItems()) {
+              setState(prev => ({...prev}));
             }
           }
         }
-      })
-      .on('keydown', function (e) {
-        if (e.keyCode === 123) {
-          if (!self.props.hide) {
-            self.onDockChange();
-          }
-          e.preventDefault();
-        }
-      });
-    events.trigger('networkDidMount');
-    events.on('toggleNetworkDock', self.onDockChange);
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  onDockChange: function () {
-    var self = this;
-    var dockToBottom = !self.state.dockToBottom;
-    storage.set('dockToBottom', dockToBottom ? 1 : '');
-    self.setState(
-      {
-        dockToBottom: dockToBottom,
-        rightWidth: getWidth(dockToBottom)
-      },
-      function () {
-        self.refs.divider.reset();
-        var elems = document.querySelectorAll('.w-detail .w-divider');
-        elems.forEach(function (elem) {
-          if (window.MouseEvent) {
-            elem.dispatchEvent(new MouseEvent('dblclick', {
-              bubbles: true,
-              cancelable: true,
-              view: window
-            }));
-          }
-        });
       }
-    );
-  },
-  render: function () {
-    var modal = this.props.modal;
-    var dockToBottom = this.state.dockToBottom;
-    return (
-      <div className={'v-box fill' + (this.props.hide ? ' hide' : '')}>
-        <Divider
-          ref="divider"
-          vertical={dockToBottom}
-          rightWidth={this.state.rightWidth}
-        >
-          <ReqData modal={modal} />
-          <Detail
-            dockToBottom={dockToBottom}
-            onDockChange={this.onDockChange}
-            modal={modal}
-            rulesModal={this.props.rulesModal}
-          />
-        </Divider>
-      </div>
-    );
-  }
-});
+    };
+
+    var handlerFKey = function (e) {
+      if (e.keyCode === 123) {
+        if (!props.hide) {
+          onDockChange();
+        }
+        e.preventDefault();
+      }
+    };
+
+    $(window)
+      .on('keydown', handlerKeyDown)
+      .on('keydown', handlerFKey);
+
+    events.trigger('networkDidMount');
+    events.on('toggleNetworkDock', onDockChange);
+
+    // Cleanup
+    return () => {
+      $(window)
+        .off('keydown', handlerKeyDown)
+        .off('keydown', handlerFKey);
+      events.off('toggleNetworkDock', onDockChange);
+    };
+  }, [props.hide, props.modal, onDockChange]);
+
+  var modal = props.modal;
+  var dockToBottom = state.dockToBottom;
+
+  return (
+    <div className={'v-box fill' + (props.hide ? ' hide' : '')}>
+      <Divider
+        ref={dividerRef}
+        vertical={dockToBottom}
+        rightWidth={state.rightWidth}
+      >
+        <ReqData modal={modal} />
+        <Detail
+          dockToBottom={dockToBottom}
+          onDockChange={onDockChange}
+          modal={modal}
+          rulesModal={props.rulesModal}
+        />
+      </Divider>
+    </div>
+  );
+};
 
 module.exports = Network;

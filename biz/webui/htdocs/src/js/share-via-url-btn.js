@@ -1,24 +1,22 @@
-var React = require('react');
 var dataCenter = require('./data-center');
 var message = require('./message');
 var util = require('./util');
 var Icon = require('./icon');
 
-var ShareBtn = React.createClass({
-  save: function() {
-    var props = this.props;
+function ShareBtn(props) {
+  const save = () => {
     var getData = props.getData;
     if (typeof getData === 'function') {
-      return getData(this.handleData);
+      return getData(handleData);
     }
     var data = props.data;
     if (typeof data === 'function') {
       data = data();
     }
-    this.handleData(data);
-  },
-  handleData: function(data) {
-    var props = this.props;
+    handleData(data);
+  };
+
+  const handleData = (data) => {
     var onComplete = props.onComplete;
     var type = props.type + 'Share';
     dataCenter.saveToService({
@@ -26,7 +24,7 @@ var ShareBtn = React.createClass({
       filename: typeof props.getFilename === 'function' ? props.getFilename() : props.filename,
       data: data,
       isShare: true
-    }, function(data) {
+    }, function (data) {
       var hasError = !data || data.ec !== 0;
       if (typeof onComplete === 'function') {
         onComplete(hasError, data);
@@ -38,23 +36,22 @@ var ShareBtn = React.createClass({
         util.showService(type, true);
       }
     });
-  },
-  render: function () {
-    if (!dataCenter.whistleId) {
-      return null;
-    }
-    return (
-      <button
-        onClick={this.save}
-        className="btn btn-warning w-save-to-service-btn"
-        draggable="false"
-        disabled={this.props.disabled}
-      >
-        <Icon name="cloud" />
-        Share Via URL
-      </button>
-    );
+  };
+
+  if (!dataCenter.whistleId) {
+    return null;
   }
-});
+  return (
+    <button
+      onClick={save}
+      className="btn btn-warning w-save-to-service-btn"
+      draggable="false"
+      disabled={props.disabled}
+    >
+      <Icon name="cloud" />
+      Share Via URL
+    </button>
+  );
+}
 
 module.exports = ShareBtn;

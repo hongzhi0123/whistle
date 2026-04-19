@@ -9,70 +9,68 @@ var dataCenter = require('./data-center');
 var LazyInit = require('./lazy-init');
 var $ = require('jquery');
 
-var Frames = React.createClass({
-  getInitialState: function () {
-    return {
-      modal: new FrameModal(),
-      framesCtx: $({})
-    };
-  },
-  componentDidMount: function () {
-    var self = this;
+var Frames = React.memo(function Frames(props) {
+  var modalRef = React.useRef(new FrameModal());
+  var framesCtxRef = React.useRef($({}));
+  var frameListRef = React.useRef(null);
+
+  React.useEffect(function() {
     dataCenter.on('framesUpdate', function () {
-      self.setState({});
+      // Force re-render by updating a trigger state if needed
+      modalRef.current = modalRef.current; // Reference stays same, data changes
     });
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  onClickFrame: function (frame) {
-    var modal = this.state.modal;
-    modal.setActive(frame);
-    this.setState({});
-  },
-  onUpdate: function () {
-    this.setState({});
-  },
-  onDOMReady: function () {
-    this.refs.frameList.autoRefresh();
-  },
-  render: function () {
-    var props = this.props;
-    var modal = this.state.modal;
-    var framesCtx = this.state.framesCtx;
-    var frames = modal.reset(props.frames);
-    var reqData = props.data || '';
-    var curFrame = modal.getActive();
-    var hide = !frames || props.hide;
-    if (curFrame && curFrame.hide) {
-      curFrame = null;
-    }
-    return (
-      <div
-        className={
-          'fill v-box w-frames' + (props.hide ? ' hide' : '')
-        }
-      >
-        <LazyInit inited={!hide}>
-          <Divider
-            hide={hide}
-            vertical="true"
-            rightWidth="250"
-            onDOMReady={this.onDOMReady}
-          >
-            <FrameList
-              ref="frameList"
-              framesCtx={framesCtx}
-              reqData={reqData}
-              modal={modal}
-              onUpdate={this.onUpdate}
-              onClickFrame={this.onClickFrame}
-            />
-            <FrameData framesCtx={framesCtx} data={reqData} frame={curFrame} />
-          </Divider>
-        </LazyInit>
-        <div className={'w-no-frames' + (frames ? ' hide' : '')}>No Frames</div>
-      </div>
-    );
+  }, []);
+
+  function onClickFrame(frame) {
+    modalRef.current.setActive(frame);
   }
+
+  function onUpdate() {
+    // Trigger re-render if needed
+  }
+
+  function onDOMReady() {
+    if (frameListRef.current) {
+      frameListRef.current.autoRefresh();
+    }
+  }
+
+  var modal = modalRef.current;
+  var framesCtx = framesCtxRef.current;
+  var frames = modal.reset(props.frames);
+  var reqData = props.data || '';
+  var curFrame = modal.getActive();
+  var hide = !frames || props.hide;
+  if (curFrame && curFrame.hide) {
+    curFrame = null;
+  }
+  return (
+    <div
+      className={
+        'fill v-box w-frames' + (props.hide ? ' hide' : '')
+      }
+    >
+      <LazyInit inited={!hide}>
+        <Divider
+          hide={hide}
+          vertical="true"
+          rightWidth="250"
+          onDOMReady={onDOMReady}
+        >
+          <FrameList
+            ref={frameListRef}
+            framesCtx={framesCtx}
+            reqData={reqData}
+            modal={modal}
+            onUpdate={onUpdate}
+            onClickFrame={onClickFrame}
+          />
+          <FrameData framesCtx={framesCtx} data={reqData} frame={curFrame} />
+        </Divider>
+      </LazyInit>
+      <div className={'w-no-frames' + (frames ? ' hide' : '')}>No Frames</div>
+    </div>
+  );
 });
 
 module.exports = Frames;

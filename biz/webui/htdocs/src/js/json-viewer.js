@@ -1,7 +1,8 @@
 require('../css/json-viewer.css');
+require('react-json-view-lite/dist/index.css');
 var React = require('react');
+var { useState, useEffect, useRef, useCallback } = require('react');
 var $ = require('jquery');
-var ReactDOM = require('react-dom');
 var TextView = require('./textview');
 var CopyBtn = require('./copy-btn');
 var message = require('./message');
@@ -9,8 +10,7 @@ var ContextMenu = require('./context-menu');
 var win = require('./win');
 var Tips = require('./panel-tips');
 
-var findDOMNode = ReactDOM.findDOMNode;
-var JSONTree = require('./components/react-json-tree')['default'];
+var JSONTree = require('./components/react-json-tree');
 var dataCenter = require('./data-center');
 var util = require('./util');
 var events = require('./events');
@@ -29,51 +29,67 @@ function compare(a, b) {
   return a > b ? 1 : -1;
 }
 
-var JsonViewer = React.createClass({
-  getInitialState: function () {
-    return { lastData: {} };
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  preventBlur: function (e) {
-    e.target.nodeName != 'INPUT' && e.preventDefault();
-  },
-  getCurStr: function() {
-    var data = this.props.data;
+var JsonViewer = (props) => {
+  var [state, setState] = useState({ lastData: {} });
+  var [viewSource, setViewSource] = useState(false);
+  var [showNameInput, setShowNameInput] = useState(false);
+  var [showDownloadInput, setShowDownloadInput] = useState(false);
+  var [expandedStatus, setExpandedStatus] = useState(0);
+  var [shouldExpandNode, setShouldExpandNode] = useState(() => () => false);
+
+  var nameInputRef = useRef(null);
+  var jsonViewerRef = useRef(null);
+  var filenameRef = useRef(null);
+  var contentRef = useRef(null);
+  var downloadFormRef = useRef(null);
+  var contextMenuRef = useRef(null);
+
+  var getCurStr = useCallback(() => {
+    var data = props.data;
     return data && data.str;
-  },
-  edit: function () {
-    var str = this.getCurStr();
+  }, [props.data]);
+
+  var preventBlur = (e) => {
+    e.target.nodeName != 'INPUT' && e.preventDefault();
+  };
+
+  var edit = () => {
+    var str = getCurStr();
     if (str) {
       util.openEditor(str);
     }
-  },
-  onContextMenu: function(e) {
-    var isDialog = this.props.dialog;
-    var data = this.props.data || {};
+  };
+
+  var onContextMenu = (e) => {
+    var isDialog = props.dialog;
+    var data = props.data || {};
     var ctxMenu = util.getMenuPosition(e, 110, isDialog ? 90 : 120);
     contextMenuList[0].copyText = data.str || '';
     ctxMenu.list = isDialog ? contextMenuList : contextMenuList.concat(SEARCH_MENU);
-    this.refs.contextMenu.show(ctxMenu);
-    e.preventDefault();
-  },
-  onClickContextMenu: function(action) {
-    if (action === 'Expand All') {
-      this.expandAll();
-    } else if (action === 'Collapse All') {
-      this.collapseAll();
-    } else if (action === 'Search Object') {
-      this.search();
+    if (contextMenuRef.current) {
+      contextMenuRef.current.show(ctxMenu);
     }
-  },
-  search: function() {
-    var str = this.getCurStr();
+    e.preventDefault();
+  };
+
+  var onClickContextMenu = (action) => {
+    if (action === 'Expand All') {
+      expandAll();
+    } else if (action === 'Collapse All') {
+      collapseAll();
+    } else if (action === 'Search Object') {
+      search();
+    }
+  };
+
+  var search = () => {
+    var str = getCurStr();
     if (str) {
       events.trigger('showJsonViewDialog', str);
     }
-  },
-  showMockDialog: function(e) {
-    var self = this;
-    var props = self.props;
+  };
+
+  var showMockDialog = (e) => {
     var reqData = props.reqData;
     if (reqData) {
       return events.trigger('showMockDialog', {
@@ -81,33 +97,36 @@ var JsonViewer = React.createClass({
         item: reqData
       });
     }
-    self.showNameInput(e);
-  },
-  showNameInput: function (e) {
-    var self = this;
-    self.state.showDownloadInput = /w-download/.test(e.target.className);
-    self.state.showNameInput = true;
-    self.forceUpdate(function () {
-      var nameInput = findDOMNode(self.refs.nameInput);
-      var defaultName = !nameInput.value && self.props.defaultName;
+    showNameInputHandler(e);
+  };
+
+  var showNameInputHandler = (e) => {
+    setShowNameInput(true);
+    setShowDownloadInput(/w-download/.test(e.target.className));
+
+    setTimeout(() => {
+      var nameInput = nameInputRef.current;
+      var defaultName = !nameInput.value && props.defaultName;
       if (defaultName) {
         nameInput.value = defaultName;
       }
       nameInput.select();
       nameInput.focus();
-    });
-  },
-  hideNameInput: function () {
-    this.state.showNameInput = false;
-    this.forceUpdate(function () {
-      var nameInput = findDOMNode(this.refs.nameInput);
-      var defaultName = this.props.defaultName;
+    }, 0);
+  };
+
+  var hideNameInput = () => {
+    setShowNameInput(false);
+    setTimeout(() => {
+      var nameInput = nameInputRef.current;
+      var defaultName = props.defaultName;
       if (defaultName === nameInput.value) {
         nameInput.value = '';
       }
-    });
-  },
-  submit: function (e) {
+    }, 0);
+  };
+
+  var submit = (e) => {
     if (e.keyCode != 13 && e.type != 'click') {
       return;
     }
@@ -115,11 +134,11 @@ var JsonViewer = React.createClass({
     if (!modal) {
       return;
     }
-    var target = findDOMNode(this.refs.nameInput);
+    var target = nameInputRef.current;
     var name = target.value.trim();
-    var self = this;
-    if (self.state.showDownloadInput) {
-      self.download();
+
+    if (showDownloadInput) {
+      download();
       return;
     }
     if (!name) {
@@ -135,7 +154,7 @@ var JsonViewer = React.createClass({
       if (!sure) {
         return;
       }
-      var value = (self.state.lastData.str || '').replace(/\r\n|\r/g, '\n');
+      var value = (lastDataRef.current.str || '').replace(/\r\n|\r/g, '\n');
       dataCenter.values.add({ name: name, value: value }, function (data, xhr) {
         if (data && data.ec === 0) {
           modal.add(name, value);
@@ -153,22 +172,37 @@ var JsonViewer = React.createClass({
       'The key \'' + name + '\' is already in use. Overwrite?',
       handleSubmit
     );
-  },
-  download: function () {
-    var target = findDOMNode(this.refs.nameInput);
+  };
+
+  var download = () => {
+    var target = nameInputRef.current;
     var name = target.value.trim();
     target.value = '';
-    var data = this.props.data || {};
-    findDOMNode(this.refs.filename).value = name;
-    findDOMNode(this.refs.content).value = data.str || '';
-    findDOMNode(this.refs.downloadForm).submit();
-    this.hideNameInput();
-  },
-  toggle: function () {
-    this.setState({ viewSource: !this.state.viewSource });
-  },
-  componentDidMount: function () {
-    var viewer = $(findDOMNode(this.refs.jsonViewer));
+    var data = props.data || {};
+    filenameRef.current.value = name;
+    contentRef.current.value = data.str || '';
+    downloadFormRef.current.submit();
+    hideNameInput();
+  };
+
+  var toggle = () => {
+    setViewSource(prev => !prev);
+  };
+
+  var expandAll = () => {
+    var newExpandedStatus = expandedStatus + 1;
+    setExpandedStatus(newExpandedStatus);
+    setShouldExpandNode(() => () => newExpandedStatus);
+  };
+
+  var collapseAll = () => {
+    var newExpandedStatus = expandedStatus ? false : (expandedStatus === false ? 0 : false);
+    setExpandedStatus(newExpandedStatus);
+    setShouldExpandNode(() => () => newExpandedStatus);
+  };
+
+  useEffect(() => {
+    var viewer = $(jsonViewerRef.current);
     viewer
       .on('mouseenter', STR_SELECTOR, function (e) {
         if (!(e.ctrlKey || e.metaKey)) {
@@ -191,137 +225,127 @@ var JsonViewer = React.createClass({
           window.open((RegExp.$1 || 'http:') + RegExp.$2);
         }
       });
-  },
-  expandAll: function() {
-    var expandedStatus = this.state.expandedStatus || 0;
-    ++expandedStatus;
-    this.setState({
-      expandedStatus: expandedStatus,
-      shouldExpandNode: function() {
-        return expandedStatus;
-      }
-    });
-  },
-  collapseAll: function() {
-    var expandedStatus = this.state.expandedStatus;
-    if (expandedStatus) {
-      expandedStatus = false;
-    } else if (expandedStatus === false) {
-      expandedStatus = 0;
-    } else {
-      expandedStatus = false;
+
+    // Cleanup event listeners when component unmounts
+    return () => {
+      viewer.off('mouseenter', STR_SELECTOR)
+             .off('mouseleave', STR_SELECTOR)
+             .off('mousedown', STR_SELECTOR);
+    };
+  }, []);
+
+  var stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  var lastDataRef = useRef({});
+
+  useEffect(() => {
+    if (props.data) {
+      lastDataRef.current = props.data;
     }
-    this.setState({
-      expandedStatus: expandedStatus,
-      shouldExpandNode: function() {
-        return expandedStatus;
-      }
-    });
-  },
-  render: function () {
-    var state = this.state;
-    var viewSource = state.viewSource;
-    var props = this.props;
-    var data = props.data;
-    var tips = props.tips;
-    var className = 'fill v-box w-props-wrap w-json-viewer';
-    var noData = !data;
-    if (noData) {
-      data = state.lastData || {};
-      if (tips) {
-        return <div className={className + (props.hide ? ' hide' : '')}><Tips data={tips} /></div>;
-      }
-    } else {
-      state.lastData = data;
+  }, [props.data]);
+
+  var viewSourceState = state.viewSource || viewSource;
+  var data = props.data;
+  var tips = props.tips;
+  var className = 'fill v-box w-props-wrap w-json-viewer';
+  var noData = !data;
+  if (noData) {
+    data = lastDataRef.current || {};
+    if (tips) {
+      return <div className={className + (props.hide ? ' hide' : '')}><Tips data={tips} /></div>;
     }
-    var value = data.str || '';
-    if (value && viewSource) {
-      var exceed = value.length - MAX_LENGTH;
-      if (exceed > 512) {
-        value =
-          value.substring(0, MAX_LENGTH) +
-          '...\r\n\r\n(' +
-          exceed +
-          ' characters left, you can click on the ViewAll button in the upper right corner to view all)\r\n';
-      }
-    }
-    return (
-      <div
-        className={className + (noData || props.hide ? ' hide' : '')}
-      >
-        <Tips data={tips} />
-        <div className="w-textarea-bar">
-          <CopyBtn value={data.str} />
-          <a
-            onDoubleClick={this.download}
-            onClick={this.showNameInput}
-            draggable="false"
-          >
-            Download
-          </a>
-          <a style={{display: dataCenter.hideMockMenu ? 'none' : null}} className="w-add" onClick={this.showMockDialog} draggable="false">
-            { props.reqData ? 'Mock' : '+Key' }
-          </a>
-          {viewSource ? (
-            <a onClick={this.edit} draggable="false">
-              ViewAll
-            </a>
-          ) : (props.dialog ? undefined : <a onClick={this.search} draggable="false">
-                Search
-              </a>)}
-          <a onClick={this.toggle}>
-            {viewSource ? 'JSON' : 'Text'}
-          </a>
-          <div
-            onMouseDown={this.preventBlur}
-            style={{ display: state.showNameInput ? 'block' : 'none' }}
-            className="w-shadow w-textarea-input"
-          >
-            <input
-              ref="nameInput"
-              onKeyDown={this.submit}
-              onBlur={this.hideNameInput}
-              type="text"
-              maxLength="64"
-              placeholder={
-                state.showDownloadInput ? 'Enter filename' : 'Enter key name'
-              }
-            />
-            <button
-              type="button"
-              onClick={this.submit}
-              className="btn btn-primary"
-            >
-              {state.showDownloadInput ? 'OK' : '+Key'}
-            </button>
-          </div>
-          <form
-            ref="downloadForm"
-            action="cgi-bin/download"
-            style={{ display: 'none' }}
-            method="post"
-            target="downloadTargetFrame"
-          >
-            <input ref="filename" name="filename" type="hidden" />
-            <input ref="content" name="content" type="hidden" />
-          </form>
-        </div>
-        <TextView
-          className={'fill w-json-viewer-str' + (viewSource ? '' : ' hide')}
-          value={value}
-        />
-        <div
-          ref="jsonViewer"
-          onContextMenu={this.onContextMenu}
-          className={'fill w-json-viewer-tree' + (viewSource ? ' hide' : '')}
-        >
-          <JSONTree keyPath={props.keyPath || KEY_PATH} data={data.json} sortObjectKeys={compare} shouldExpandNode={state.shouldExpandNode}
-            expandAll={this.expandAll} collapseAll={this.collapseAll} onSearch={props.dialog ? null : this.search} />
-        </div>
-        <ContextMenu onClick={this.onClickContextMenu} ref="contextMenu" />
-      </div>
-    );
   }
-});
+  var value = data.str || '';
+  if (value && viewSourceState) {
+    var exceed = value.length - MAX_LENGTH;
+    if (exceed > 512) {
+      value =
+        value.substring(0, MAX_LENGTH) +
+        '...\r\n\r\n(' +
+        exceed +
+        ' characters left, you can click on the ViewAll button in the upper right corner to view all)\r\n';
+    }
+  }
+
+  return (
+    <div
+      className={className + (noData || props.hide ? ' hide' : '')}
+    >
+      <Tips data={tips} />
+      <div className="w-textarea-bar">
+        <CopyBtn value={data.str} />
+        <a
+          onDoubleClick={download}
+          onClick={showNameInputHandler}
+          draggable="false"
+        >
+          Download
+        </a>
+        <a style={{display: dataCenter.hideMockMenu ? 'none' : null}} className="w-add" onClick={showMockDialog} draggable="false">
+          { props.reqData ? 'Mock' : '+Key' }
+        </a>
+        {viewSourceState ? (
+          <a onClick={edit} draggable="false">
+            ViewAll
+          </a>
+        ) : (props.dialog ? undefined : <a onClick={search} draggable="false">
+              Search
+        </a>)}
+        <a onClick={toggle}>
+          {viewSourceState ? 'Text' : 'JSON'}
+        </a>
+        <div
+          onMouseDown={preventBlur}
+          style={{ display: showNameInput ? 'block' : 'none' }}
+          className="w-shadow w-textarea-input"
+        >
+          <input
+            ref={nameInputRef}
+            onKeyDown={submit}
+            onBlur={hideNameInput}
+            type="text"
+            maxLength="64"
+            placeholder={
+              showDownloadInput ? 'Enter filename' : 'Enter key name'
+            }
+          />
+          <button
+            type="button"
+            onClick={submit}
+            className="btn btn-primary"
+          >
+            {showDownloadInput ? 'OK' : '+Key'}
+          </button>
+        </div>
+        <form
+          ref={downloadFormRef}
+          action="cgi-bin/download"
+          style={{ display: 'none' }}
+          method="post"
+          target="downloadTargetFrame"
+        >
+          <input ref={filenameRef} name="filename" type="hidden" />
+          <input ref={contentRef} name="content" type="hidden" />
+        </form>
+      </div>
+      <TextView
+        className={'fill w-json-viewer-str' + (viewSourceState ? '' : ' hide')}
+        value={value}
+      />
+      <div
+        ref={jsonViewerRef}
+        onContextMenu={onContextMenu}
+        className={'fill w-json-viewer-tree' + (viewSourceState ? ' hide' : '')}
+      >
+        <JSONTree keyPath={props.keyPath || KEY_PATH} data={data.json} sortObjectKeys={compare} shouldExpandNode={shouldExpandNode}
+          expandAll={expandAll} collapseAll={collapseAll} onSearch={props.dialog ? null : search} />
+      </div>
+      <ContextMenu onClick={onClickContextMenu} ref={contextMenuRef} />
+    </div>
+  );
+};
 
 module.exports = JsonViewer;

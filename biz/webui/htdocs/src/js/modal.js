@@ -33,7 +33,8 @@ function createModal(options, callback, gVarName) {
   if (options.methods) {
     window[gVarName] = options.methods;
   }
-  ReactDOM.render(
+  var root = ReactDOM.createRoot(container);
+  root.render(
     <Dialog
       width={options.width}
       height={options.height}
@@ -58,13 +59,12 @@ function createModal(options, callback, gVarName) {
       <div className="modal-body"></div>
       {options.fullCustom ? undefined :
         <div className="modal-footer">
-          <button type="button" className="btn btn-default" data-dismiss="modal">
+          <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">
             Close
           </button>
         </div>
       }
-    </Dialog>,
-    container
+    </Dialog>
   );
 }
 

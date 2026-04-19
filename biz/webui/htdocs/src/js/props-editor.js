@@ -1,6 +1,5 @@
 require('../css/props-editor.css');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var Dialog = require('./dialog');
 var util = require('./util');
 var message = require('./message');
@@ -15,18 +14,31 @@ var MAX_VALUE_LEN = 64 * 1024;
 var MAX_COUNT = 160;
 var index = MAX_COUNT;
 var W2_HEADER_RE = /^x-whistle-/;
-var findDOMNode = ReactDOM.findDOMNode;
 
 var highlight = function (name) {
   return name === 'x-forwarded-for' || W2_HEADER_RE.test(name);
 };
-var PropsEditor = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  getValue: function (name, field) {
-    var isHeader = this.props.isHeader;
-    var allowUploadFile = this.props.allowUploadFile;
+
+var PropsEditor = React.forwardRef(function PropsEditor(props, ref) {
+  var _React$useState = React.useState({}),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  var nameRef = React.useRef(null);
+  var valueInputRef = React.useRef(null);
+  var composerDialogRef = React.useRef(null);
+  var readLocalFileRef = React.useRef(null);
+  var readLocalFileFormRef = React.useRef(null);
+  var contextMenuRef = React.useRef(null);
+  var readingRef = React.useRef(false);
+  var propsRef = React.useRef(props);
+  propsRef.current = props;
+  var stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  function getValue(name, field) {
+    var isHeader = propsRef.current.isHeader;
+    var allowUploadFile = propsRef.current.allowUploadFile;
     var decode = isHeader ? util.decodeURIComponentSafe : util.noop;
     var shortName = decode(name.substring(0, MAX_NAME_LEN), isHeader);
     var result = { name: shortName };
@@ -45,12 +57,12 @@ var PropsEditor = React.createClass({
       );
     }
     return result;
-  },
-  update: function (data) {
+  }
+
+  function update(data) {
     var modal = {};
     var overflow;
     if (data) {
-      var self = this;
       var keys = Object.keys(data);
       overflow = keys.length >= MAX_COUNT;
       if (overflow) {
@@ -59,170 +71,61 @@ var PropsEditor = React.createClass({
       keys.forEach(function (name) {
         var value = data[name];
         if (!Array.isArray(value)) {
-          modal[name + '_0'] = self.getValue(name, value);
+          modal[name + '_0'] = getValue(name, value);
           return;
         }
         value.forEach(function (val, i) {
-          modal[name + '_' + i] = self.getValue(name, val);
+          modal[name + '_' + i] = getValue(name, val);
         });
       });
     }
-    this.setState({ modal: modal }, this.props.onUpdate);
+    setState(function (s) {
+      return Object.assign({}, s, { modal: modal });
+    });
+    setTimeout(function () {
+      var onUpdate = propsRef.current.onUpdate;
+      onUpdate && onUpdate();
+    }, 0);
     return overflow;
-  },
-  onAdd: function () {
-    if (this.props.disabled) {
+  }
+
+  function onAdd() {
+    if (propsRef.current.disabled) {
       return;
     }
-    if (Object.keys(this.state.modal || '').length >= MAX_COUNT) {
+    if (Object.keys(stateRef.current.modal || '').length >= MAX_COUNT) {
       return message.error('Maximum allowed value: ' + MAX_COUNT);
     }
-    this.setState({ data: '' });
-    this.showDialog();
-  },
-  clear: function() {
-    if (!Object.keys(this.state.modal || '').length) {
+    setState(function (s) {
+      return Object.assign({}, s, { data: '' });
+    });
+    showDialog();
+  }
+
+  function clear() {
+    if (!Object.keys(stateRef.current.modal || '').length) {
       return;
     }
-    this.setState({ modal: {} }, this.props.onChange);
-  },
-  onEdit: function (e) {
-    if (this.props.disabled) {
-      return;
-    }
-    var name = e.target.getAttribute('data-name');
-    var data = this.state.modal[name];
-    this.setState({ data: data });
-    this.showDialog(data);
-  },
-  execCallback: function(e) {
-    if (e.target.getAttribute('data-action') === 'callback') {
-      this.props.callback();
-    }
-  },
-  edit: function (e) {
-    var nameInput = findDOMNode(this.refs.name);
-    var name = nameInput.value.trim();
-    if (!name) {
-      nameInput.focus();
-      return message.error('The name is required');
-    }
-    var valueInput = findDOMNode(this.refs.valueInput);
-    var value = valueInput.value.trim();
-    var state = this.state;
-    var data = state.data;
-    var origName = data.name;
-    data.name = name;
-    data.data = state.fileData;
-    if (state.fileData) {
-      data.size = state.fileSize;
-      data.value = state.filename;
-      data.type = state.fileType;
-    } else {
-      data.value = value;
-    }
-    this.props.onChange(origName, name);
-    this.setState({
-      fileData: null,
-      fileSize: null,
-      filename: null,
-      fileType: null
+    setState(function (s) {
+      return Object.assign({}, s, { modal: {} });
     });
-    this.hideDialog();
-    nameInput.value = valueInput.value = '';
-    this.execCallback(e);
-  },
-  add: function (e) {
-    var nameInput = findDOMNode(this.refs.name);
-    var name = nameInput.value.trim();
-    if (!name) {
-      nameInput.focus();
-      return message.error('The name is required');
-    }
-    var valueInput = findDOMNode(this.refs.valueInput);
-    var value = valueInput.value.trim();
-    var modal = this.state.modal;
-    var state = this.state;
-    if (!modal) {
-      modal = {};
-      state.modal = modal;
-    }
-    modal[name + '_' + ++index] = state.fileData
-      ? {
-        name: name,
-        value: state.filename,
-        size: state.fileSize,
-        data: state.fileData,
-        type: state.fileType
-      }
-      : {
-        name: name,
-        value: value
-      };
-    this.props.onChange(name);
-    this.setState({
-      fileData: null,
-      fileSize: null,
-      filename: null,
-      fileType: null
-    });
-    this.hideDialog();
-    nameInput.value = valueInput.value = '';
-    this.execCallback(e);
-  },
-  hideDialog: function () {
-    this.refs.composerDialog.hide();
-  },
-  showDialog: function (data) {
-    this.refs.composerDialog.show();
-    var nameInput = findDOMNode(this.refs.name);
-    if (data) {
-      nameInput.value = data.name || '';
-      if (data.data) {
-        this.setState({
-          filename: data.value,
-          fileSize: data.size,
-          fileData: data.data,
-          fileType: data.type
-        });
-      } else {
-        findDOMNode(this.refs.valueInput).value = data.value || '';
-      }
-    }
     setTimeout(function () {
-      nameInput.select();
-      nameInput.focus();
-    }, 600);
-  },
-  onRemove: function (e) {
-    var self = this;
-    if (self.props.disabled) {
-      return;
-    }
-    var name = e.target.getAttribute('data-name');
-    var opName = self.props.isHeader ? 'header' : 'param';
-    var item = self.state.modal[name];
-    win.confirm(
-      'Do you confirm the deletion of this ' + opName + ' \'' + item.name + '\'?',
-      function (sure) {
-        if (sure) {
-          delete self.state.modal[name];
-          self.props.onChange(item.name);
-          self.setState({});
-        }
-      }
-    );
-  },
-  getFields: function () {
-    var modal = this.state.modal || '';
+      var onChange = propsRef.current.onChange;
+      onChange && onChange();
+    }, 0);
+  }
+
+  function getFields() {
+    var modal = stateRef.current.modal || '';
     return Object.keys(modal).map(function (key) {
       return modal[key];
     });
-  },
-  toString: function () {
-    var modal = this.state.modal || '';
+  }
+
+  function toString() {
+    var modal = stateRef.current.modal || '';
     var keys = Object.keys(modal);
-    if (this.props.isHeader) {
+    if (propsRef.current.isHeader) {
       return keys
         .map(function (key) {
           var obj = modal[key];
@@ -240,19 +143,174 @@ var PropsEditor = React.createClass({
         );
       })
       .join('&');
-  },
-  onUpload: function () {
-    if (!this.reading) {
-      findDOMNode(this.refs.readLocalFile).click();
+  }
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      update: update,
+      onAdd: onAdd,
+      clear: clear,
+      getFields: getFields,
+      toString: toString
+    };
+  });
+
+  function onEdit(e) {
+    if (propsRef.current.disabled) {
+      return;
     }
-  },
-  readLocalFile: function () {
-    var form = new FormData(findDOMNode(this.refs.readLocalFileForm));
+    var name = e.target.getAttribute('data-name');
+    var data = stateRef.current.modal[name];
+    setState(function (s) {
+      return Object.assign({}, s, { data: data });
+    });
+    showDialog(data);
+  }
+
+  function execCallback(e) {
+    if (e.target.getAttribute('data-action') === 'callback') {
+      propsRef.current.callback();
+    }
+  }
+
+  function edit(e) {
+    var nameInput = nameRef.current;
+    var name = nameInput.value.trim();
+    if (!name) {
+      nameInput.focus();
+      return message.error('The name is required');
+    }
+    var valueInput = valueInputRef.current;
+    var value = valueInput.value.trim();
+    var curState = stateRef.current;
+    var data = curState.data;
+    var origName = data.name;
+    data.name = name;
+    data.data = curState.fileData;
+    if (curState.fileData) {
+      data.size = curState.fileSize;
+      data.value = curState.filename;
+      data.type = curState.fileType;
+    } else {
+      data.value = value;
+    }
+    propsRef.current.onChange(origName, name);
+    setState(function (s) {
+      return Object.assign({}, s, {
+        fileData: null,
+        fileSize: null,
+        filename: null,
+        fileType: null
+      });
+    });
+    hideDialog();
+    nameInput.value = valueInput.value = '';
+    execCallback(e);
+  }
+
+  function add(e) {
+    var nameInput = nameRef.current;
+    var name = nameInput.value.trim();
+    if (!name) {
+      nameInput.focus();
+      return message.error('The name is required');
+    }
+    var valueInput = valueInputRef.current;
+    var value = valueInput.value.trim();
+    var curState = stateRef.current;
+    var modal = curState.modal;
+    if (!modal) {
+      modal = {};
+    }
+    modal[name + '_' + ++index] = curState.fileData
+      ? {
+        name: name,
+        value: curState.filename,
+        size: curState.fileSize,
+        data: curState.fileData,
+        type: curState.fileType
+      }
+      : {
+        name: name,
+        value: value
+      };
+    propsRef.current.onChange(name);
+    setState(function (s) {
+      return Object.assign({}, s, {
+        modal: modal,
+        fileData: null,
+        fileSize: null,
+        filename: null,
+        fileType: null
+      });
+    });
+    hideDialog();
+    nameInput.value = valueInput.value = '';
+    execCallback(e);
+  }
+
+  function hideDialog() {
+    composerDialogRef.current && composerDialogRef.current.hide();
+  }
+
+  function showDialog(data) {
+    composerDialogRef.current && composerDialogRef.current.show();
+    var nameInput = nameRef.current;
+    if (data) {
+      nameInput.value = data.name || '';
+      if (data.data) {
+        setState(function (s) {
+          return Object.assign({}, s, {
+            filename: data.value,
+            fileSize: data.size,
+            fileData: data.data,
+            fileType: data.type
+          });
+        });
+      } else {
+        valueInputRef.current.value = data.value || '';
+      }
+    }
+    setTimeout(function () {
+      nameInput.select();
+      nameInput.focus();
+    }, 600);
+  }
+
+  function onRemove(e) {
+    if (propsRef.current.disabled) {
+      return;
+    }
+    var name = e.target.getAttribute('data-name');
+    var opName = propsRef.current.isHeader ? 'header' : 'param';
+    var item = stateRef.current.modal[name];
+    win.confirm(
+      'Do you confirm the deletion of this ' + opName + ' \'' + item.name + '\'?',
+      function (sure) {
+        if (sure) {
+          delete stateRef.current.modal[name];
+          propsRef.current.onChange(item.name);
+          setState(function (s) {
+            return Object.assign({}, s);
+          });
+        }
+      }
+    );
+  }
+
+  function onUpload() {
+    if (!readingRef.current) {
+      readLocalFileRef.current && readLocalFileRef.current.click();
+    }
+  }
+
+  function readLocalFile() {
+    var form = new FormData(readLocalFileFormRef.current);
     var file = form.get('localFile');
     if (file.size > MAX_FILE_SIZE) {
       return win.alert('Total file size must not exceed 20MB');
     }
-    var modal = this.state.modal || '';
+    var modal = stateRef.current.modal || '';
     var size = file.size;
     Object.keys(modal).forEach(function (key) {
       size += modal[key].size;
@@ -260,208 +318,209 @@ var PropsEditor = React.createClass({
     if (size > MAX_FILE_SIZE) {
       return win.alert('Total file size must not exceed 20MB');
     }
-    var self = this;
-    self.reading = true;
+    readingRef.current = true;
     util.readFile(file, function (data) {
-      self.reading = false;
-      self.localFileData = data;
-      self.setState({
-        filename: file.name || 'unknown',
-        fileData: data,
-        fileSize: file.size,
-        fileType: file.type
+      readingRef.current = false;
+      setState(function (s) {
+        return Object.assign({}, s, {
+          filename: file.name || 'unknown',
+          fileData: data,
+          fileSize: file.size,
+          fileType: file.type
+        });
       });
     });
-    findDOMNode(this.refs.readLocalFile).value = '';
-  },
-  removeLocalFile: function (e) {
-    var self = this;
-    self.setState(
-      {
+    readLocalFileRef.current.value = '';
+  }
+
+  function removeLocalFile(e) {
+    setState(function (s) {
+      return Object.assign({}, s, {
         filename: null,
         fileData: null
-      },
-      function () {
-        var valueInput = findDOMNode(self.refs.valueInput);
+      });
+    });
+    setTimeout(function () {
+      var valueInput = valueInputRef.current;
+      if (valueInput) {
         valueInput.select();
         valueInput.focus();
       }
-    );
+    }, 0);
     e.stopPropagation();
-  },
-  onContextMenu: function(e) {
-    util.handlePropsContextMenu(e, this.refs.contextMenu);
-  },
-  render: function () {
-    var self = this;
-    var modal = this.state.modal || '';
-    var filename = this.state.filename;
-    var fileSize = this.state.fileSize;
-    var keys = Object.keys(modal);
-    var isHeader = this.props.isHeader;
-    var allowUploadFile = this.props.allowUploadFile;
-    var data = this.state.data || '';
-    var text = data ? 'Modify' : 'Add';
-    var btnText = text + (isHeader ? ' Header' : ' Param');
-    var cbBtnText = this.props.callback ? text + ' & Send' : null;
+  }
 
-    return (
-      <div
-        className={
-          'fill v-box w-props-editor' +
-          (this.props.hide ? ' hide' : '')
-        }
-        title={this.props.title}
-        onDoubleClick={this.props.onDoubleClick}
-      >
-        {keys.length ? (
-          <table className="table">
-            <tbody onContextMenu={this.onContextMenu}>
-              {keys.map(function (name) {
-                var item = modal[name];
-                return (
-                  <tr key={name} data-name={item.name} data-value={item.value}>
-                    <th
-                      className={
-                        isHeader && highlight(item.name) ? 'w-bold' : undefined
-                      }
-                    >
-                      {item.name}
-                    </th>
-                    <td>
-                      <pre>
-                        {item.data ? <Icon name="file" /> : undefined}
-                        {item.data
-                          ? ' [' + util.getSize(item.size) + '] '
-                          : undefined}
-                        {item.value}
-                      </pre>
-                    </td>
-                    <td className="w-props-ops">
-                      <Icon
-                        name="edit"
-                        className="w-edit-btn"
-                        data-name={name}
-                        onClick={self.onEdit}
-                        title="Edit"
-                      />
-                      <Icon
-                        name="remove"
-                        className="w-del-btn"
-                        data-name={name}
-                        onClick={self.onRemove}
-                        title="Delete"
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        ) : (
-          <button
-            onClick={this.onAdd}
-            disabled={this.props.disabled}
-            className={
-              'btn btn-primary btn-sm w-add-field' +
-              (this.props.isHeader ? ' w-add-header' : '')
-            }
-          >
-            {this.props.isHeader ? '+Header' : '+Param'}
-          </button>
-        )}
-        <Dialog ref="composerDialog" wstyle="w-com-dialog">
-          <div className="modal-body">
-            <CloseBtn />
-            <label>
-              Name:
-              <input
-                ref="name"
-                placeholder="Enter name"
-                className="form-control"
-                maxLength="128"
-              />
-            </label>
-            <div>
-              Value:
+  function onContextMenu(e) {
+    util.handlePropsContextMenu(e, contextMenuRef.current);
+  }
+
+  var modal = state.modal || '';
+  var filename = state.filename;
+  var fileSize = state.fileSize;
+  var keys = Object.keys(modal);
+  var isHeader = props.isHeader;
+  var allowUploadFile = props.allowUploadFile;
+  var data = state.data || '';
+  var text = data ? 'Modify' : 'Add';
+  var btnText = text + (isHeader ? ' Header' : ' Param');
+  var cbBtnText = props.callback ? text + ' & Send' : null;
+
+  return (
+    <div
+      className={
+        'fill v-box w-props-editor' +
+        (props.hide ? ' hide' : '')
+      }
+      title={props.title}
+      onDoubleClick={props.onDoubleClick}
+    >
+      {keys.length ? (
+        <table className="table">
+          <tbody onContextMenu={onContextMenu}>
+            {keys.map(function (name) {
+              var item = modal[name];
+              return (
+                <tr key={name} data-name={item.name} data-value={item.value}>
+                  <th
+                    className={
+                      isHeader && highlight(item.name) ? 'w-bold' : undefined
+                    }
+                  >
+                    {item.name}
+                  </th>
+                  <td>
+                    <pre>
+                      {item.data ? <Icon name="file" /> : undefined}
+                      {item.data
+                        ? ' [' + util.getSize(item.size) + '] '
+                        : undefined}
+                      {item.value}
+                    </pre>
+                  </td>
+                  <td className="w-props-ops">
+                    <Icon
+                      name="edit"
+                      className="w-edit-btn"
+                      data-name={name}
+                      onClick={onEdit}
+                      title="Edit"
+                    />
+                    <Icon
+                      name="remove"
+                      className="w-del-btn"
+                      data-name={name}
+                      onClick={onRemove}
+                      title="Delete"
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <button
+          onClick={onAdd}
+          disabled={props.disabled}
+          className={
+            'btn btn-primary btn-sm w-add-field' +
+            (props.isHeader ? ' w-add-header' : '')
+          }
+        >
+          {props.isHeader ? '+Header' : '+Param'}
+        </button>
+      )}
+      <Dialog ref={composerDialogRef} wstyle="w-com-dialog">
+        <div className="modal-body">
+          <CloseBtn />
+          <label>
+            Name:
+            <input
+              ref={nameRef}
+              placeholder="Enter name"
+              className="form-control"
+              maxLength="128"
+            />
+          </label>
+          <div>
+            Value:
+            <div
+              className={
+                allowUploadFile
+                  ? 'w-props-editor-upload'
+                  : 'w-props-editor-form'
+              }
+            >
               <div
-                className={
-                  allowUploadFile
-                    ? 'w-props-editor-upload'
-                    : 'w-props-editor-form'
-                }
+                onClick={onUpload}
+                className={'w-props-editor-file' + (filename ? '' : ' hide')}
+                title={filename}
               >
-                <div
-                  onClick={this.onUpload}
-                  className={'w-props-editor-file' + (filename ? '' : ' hide')}
-                  title={filename}
-                >
-                  <CloseBtn className="w-del-btn" onClick={this.removeLocalFile} />
-                  <Icon name="file" />
-                  {' [' + util.getSize(fileSize) + '] '}
-                  {filename}
-                </div>
-                <textarea
-                  ref="valueInput"
-                  maxLength={MAX_VALUE_LEN}
-                  placeholder="Enter value"
-                  className={'form-control' + (filename ? ' hide' : '')}
-                  onKeyDown={util.handleTab}
-                />
-                <button
-                  onClick={this.onUpload}
-                  className={'btn btn-primary' + (filename ? ' hide' : '')}
-                >
-                  <Icon name="folder-open" />
-                  Upload
-                </button>
+                <CloseBtn className="w-del-btn" onClick={removeLocalFile} />
+                <Icon name="file" />
+                {' [' + util.getSize(fileSize) + '] '}
+                {filename}
               </div>
+              <textarea
+                ref={valueInputRef}
+                maxLength={MAX_VALUE_LEN}
+                placeholder="Enter value"
+                className={'form-control' + (filename ? ' hide' : '')}
+                onKeyDown={util.handleTab}
+              />
+              <button
+                onClick={onUpload}
+                className={'btn btn-primary' + (filename ? ' hide' : '')}
+              >
+                <Icon name="folder-open" />
+                Upload
+              </button>
             </div>
           </div>
-          <div className="modal-footer">
-            <button
-              type="button"
-              className="btn btn-default"
-              data-dismiss="modal"
-            >
-              Cancel
-            </button>
-            {
-              cbBtnText ?
+        </div>
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            data-bs-dismiss="modal"
+          >
+            Cancel
+          </button>
+          {
+            cbBtnText ?
               <button
                 type="button"
-                className="btn btn-default"
+                className="btn btn-secondary"
                 data-action="callback"
-                onClick={data ? self.edit : self.add}
+                onClick={data ? edit : add}
               >
                 {cbBtnText}
               </button> : null
-            }
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={data ? self.edit : self.add}
-            >
-              {btnText}
-            </button>
-          </div>
-        </Dialog>
-        <form
-          ref="readLocalFileForm"
-          encType="multipart/form-data"
-          style={{ display: 'none' }}
-        >
-          <input
-            ref="readLocalFile"
-            onChange={this.readLocalFile}
-            type="file"
-            name="localFile"
-          />
-        </form>
-        <ContextMenu ref="contextMenu" />
-      </div>
-    );
-  }
+          }
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={data ? edit : add}
+          >
+            {btnText}
+          </button>
+        </div>
+      </Dialog>
+      <form
+        ref={readLocalFileFormRef}
+        encType="multipart/form-data"
+        style={{ display: 'none' }}
+      >
+        <input
+          ref={readLocalFileRef}
+          onChange={readLocalFile}
+          type="file"
+          name="localFile"
+        />
+      </form>
+      <ContextMenu ref={contextMenuRef} />
+    </div>
+  );
 });
 
 module.exports = PropsEditor;

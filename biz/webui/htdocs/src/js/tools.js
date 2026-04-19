@@ -1,6 +1,5 @@
 require('../css/tools.css');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var $ = require('jquery');
 var Console = require('./console-log');
 var ServerLog = require('./server-log');
@@ -29,79 +28,85 @@ var BTNS = [
   }
 ];
 
-var Tools = React.createClass({
-  getInitialState: function () {
-    return { name: 'Console' };
-  },
-  componentDidMount: function() {
-    var self = this;
+var Tools = React.memo(function Tools({ hide }) {
+  var tabsRef = React.useRef(null);
+  var consoleRef = React.useRef(null);
+  var serverLogRef = React.useRef(null);
+  var changeTabRef = React.useRef(false);
+  
+  var _ = React.useState('Console');
+  var name = _[0];
+  var setName = _[1];
+  
+  var __ = React.useState(null);
+  var plugin = __[0];
+  var setPlugin = __[1];
+
+  React.useEffect(function() {
     events.on('toolTabsChange', function () {
-      self.changeTab = true;
-      self.setState({});
+      changeTabRef.current = true;
+      setName(function(prev) { return prev + ' '; });
     });
-  },
-  shouldComponentUpdate: function (nextProps) {
-    var hide = util.getBool(this.props.hide);
-    if (hide != util.getBool(nextProps.hide)) {
-      return true;
-    }
-    if (hide) {
-      return false;
-    }
-    var changeTab = this.changeTab;
-    this.changeTab = false;
-    return changeTab === true;
-  },
-  toggleTabs: function (btn) {
-    this.changeTab = true;
-    this.setState({ name: btn.name, plugin: null });
-  },
-  showTab: function(index, id) {
-    this.refs.tabs.handleClick(BTNS[index]);
+  }, []);
+
+  var toggleTabs = function(btn) {
+    changeTabRef.current = true;
+    setName(btn.name);
+    setPlugin(null);
+  };
+
+  var showTab = function(index, id) {
+    tabsRef.current.handleClick(BTNS[index]);
     if (typeof id === 'string') {
-      this.refs.console.showLogId(id);
-      this.shakeTab();
+      consoleRef.current.showLogId(id);
+      shakeTab();
     }
-  },
-  shakeTab: function() {
-    util.shakeElem($(ReactDOM.findDOMNode(this.refs.tabs)).find('button.active'));
-  },
-  clearLogs: function () {
+  };
+
+  var shakeTab = function() {
+    util.shakeElem($(tabsRef.current.$el).find('button.active'));
+  };
+
+  var clearLogs = function() {
     if (BTNS[0].active) {
-      this.refs.console.clearLogs();
+      consoleRef.current.clearLogs();
     } else if (BTNS[1].active) {
-      this.refs.serverLog.clearLogs();
+      serverLogRef.current.clearLogs();
     }
-  },
-  onDoubleClickBar: function () {
+  };
+
+  var onDoubleClickBar = function() {
     if (BTNS[0].active) {
-      if (this.refs.console.container.scrollTop < 5) {
-        this.refs.console.autoRefresh();
+      if (consoleRef.current.container.scrollTop < 5) {
+        consoleRef.current.autoRefresh();
       } else {
-        this.refs.console.scrollTop();
+        consoleRef.current.scrollTop();
       }
     } else if (BTNS[1].active) {
-      if (this.refs.serverLog.container.scrollTop < 5) {
-        this.refs.serverLog.autoRefresh();
+      if (serverLogRef.current.container.scrollTop < 5) {
+        serverLogRef.current.autoRefresh();
       } else {
-        this.refs.serverLog.scrollTop();
+        serverLogRef.current.scrollTop();
       }
     }
-  },
-  isActive: function (name) {
-    var plugin = this.state.plugin;
+  };
+
+  var isActive = function(name) {
     return plugin && plugin.plugin === name;
-  },
-  getStyle: function (name) {
-    return 'btn btn-default' + (this.isActive(name) ? ' w-spec-active' : '');
-  },
-  showCustomTab: function(tab) {
-    this.changeTab = true;
-    this.refs.tabs.clearSelection();
-    this.setState({ name: null, plugin: tab });
-  },
-  createCustomTabs: function() {
-    var self = this;
+  };
+
+  var getStyle = function(name) {
+    return 'btn btn-secondary' + (isActive(name) ? ' w-spec-active' : '');
+  };
+
+  var showCustomTab = function(tab) {
+    changeTabRef.current = true;
+    tabsRef.current.clearSelection();
+    setName(null);
+    setPlugin(tab);
+  };
+
+  var createCustomTabs = function() {
     var tabs = dataCenter.getToolTabs();
     if (!tabs.length) {
       return;
@@ -116,56 +121,53 @@ var Tools = React.createClass({
               <button
                 key={'_' + pluginName}
                 onClick={function () {
-                  self.showCustomTab(tab);
+                  showCustomTab(tab);
                 }}
-                className={'w-custom-tab-btn ' + self.getStyle(pluginName)}
+                className={'w-custom-tab-btn ' + getStyle(pluginName)}
                 title={pluginName}
               >
-              {icon ? <img className="w-tab-icon" src={icon} /> : null}
-              {tab.name}
+                {icon ? <img className="w-tab-icon" src={icon} /> : null}
+                {tab.name}
               </button>
             );
           })
         }
       </div>
     );
-  },
-  render: function () {
-    var state = this.state;
-    var name = state.name;
-    return (
-      <div
-        className={
-          'fill v-box w-tools' +
-          (util.getBool(this.props.hide) ? ' hide' : '')
-        }
-      >
-        <BtnGroup
-          ref="tabs"
-          onDoubleClickBar={this.onDoubleClickBar}
-          onClick={this.toggleTabs}
-          onDoubleClick={this.clearLogs}
-          btns={BTNS}
-          appendTabs={this.createCustomTabs()}
-        />
-        <LazyInit inited={name === BTNS[0].name}>
-          <Console ref="console" hide={!BTNS[0].active} />
-        </LazyInit>
-        <LazyInit inited={name === BTNS[1].name}>
-        <ServerLog ref="serverLog" hide={!BTNS[1].active} />
-        </LazyInit>
-        <LazyInit inited={name === BTNS[2].name}>
-          <ToolBox hide={!BTNS[2].active} />
-        </LazyInit>
-        <TabMgr
-          active={state.plugin && state.plugin.plugin}
-          hide={util.getBool(this.props.hide)}
-          tabs={dataCenter.getToolTabs()}
-          className="w-custom-tab-panel"
-        />
-      </div>
-    );
-  }
+  };
+
+  return (
+    <div
+      className={
+        'fill v-box w-tools' +
+        (util.getBool(hide) ? ' hide' : '')
+      }
+    >
+      <BtnGroup
+        ref={tabsRef}
+        onDoubleClickBar={onDoubleClickBar}
+        onClick={toggleTabs}
+        onDoubleClick={clearLogs}
+        btns={BTNS}
+        appendTabs={createCustomTabs()}
+      />
+      <LazyInit inited={name === BTNS[0].name}>
+        <Console ref={consoleRef} hide={!BTNS[0].active} />
+      </LazyInit>
+      <LazyInit inited={name === BTNS[1].name}>
+        <ServerLog ref={serverLogRef} hide={!BTNS[1].active} />
+      </LazyInit>
+      <LazyInit inited={name === BTNS[2].name}>
+        <ToolBox hide={!BTNS[2].active} />
+      </LazyInit>
+      <TabMgr
+        active={plugin && plugin.plugin}
+        hide={util.getBool(hide)}
+        tabs={dataCenter.getToolTabs()}
+        className="w-custom-tab-panel"
+      />
+    </div>
+  );
 });
 
 module.exports = Tools;

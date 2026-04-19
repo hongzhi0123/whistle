@@ -1,50 +1,50 @@
 var React = require('react');
-var ReactDOM = require('react-dom');
 var $ = require('jquery');
 var dataCenter = require('./data-center');
 var events = require('./events');
 var util = require('./util');
 var Icon = require('./icon');
 
-var FilterBtn = React.createClass({
-  getInitialState: function () {
-    return {
-      hasFilterText: !!dataCenter.filterIsEnabled()
-    };
-  },
-  componentDidMount: function () {
-    var self = this;
-    events.on('filterChanged', function () {
-      var hasFilterText = !!dataCenter.filterIsEnabled();
-      if (hasFilterText !== self.state.hasFilterText) {
-        self.setState({
-          hasFilterText: !!dataCenter.filterIsEnabled()
-        });
-      }
-    });
-    events.on('shakeSettings', function () {
+function FilterBtn(props) {
+  var settingsRef = React.useRef(null);
+  var hasFilterTextState = React.useState(!!dataCenter.filterIsEnabled());
+  var hasFilterText = hasFilterTextState[0];
+  var setHasFilterText = hasFilterTextState[1];
+
+  React.useEffect(function () {
+    function onFilterChanged() {
+      setHasFilterText(!!dataCenter.filterIsEnabled());
+    }
+    function onShakeSettings() {
       setTimeout(function () {
-        util.shakeElem($(ReactDOM.findDOMNode(self.refs.settings)));
+        if (settingsRef.current) {
+          util.shakeElem($(settingsRef.current));
+        }
       }, 100);
-    });
-  },
-  render: function () {
-    var props = this.props;
-    var hide = props.hide;
-    var isNetwork = props.isNetwork;
-    var className = props.backRulesFirst || (isNetwork && this.state.hasFilterText ? ' w-menu-enable' : '');
-    return (
-      <a
-        ref="settings"
-        onClick={props.onClick}
-        className={'w-settings-menu' + className}
-        style={{ display: hide ? 'none' : '' }}
-        draggable="false"
-      >
-        <Icon name="cog" />
-        Settings
-      </a>
-    );
-  }
-});
+    }
+    events.on('filterChanged', onFilterChanged);
+    events.on('shakeSettings', onShakeSettings);
+    return function () {
+      events.off('filterChanged', onFilterChanged);
+      events.off('shakeSettings', onShakeSettings);
+    };
+  }, []);
+
+  var hide = props.hide;
+  var isNetwork = props.isNetwork;
+  var className = props.backRulesFirst || (isNetwork && hasFilterText ? ' w-menu-enable' : '');
+  return (
+    <a
+      ref={settingsRef}
+      onClick={props.onClick}
+      className={'w-settings-menu' + className}
+      style={{ display: hide ? 'none' : '' }}
+      draggable="false"
+    >
+      <Icon name="cog" />
+      Settings
+    </a>
+  );
+}
+
 module.exports = FilterBtn;

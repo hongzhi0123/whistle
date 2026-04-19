@@ -1,54 +1,56 @@
 var $ = (window.jQuery = require('jquery'));
 var React = require('react');
-var ReactDOM = require('react-dom');
+var { createPortal } = require('react-dom');
 
-var Portal = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  componentDidMount: function () {
+function Portal(props) {
+  var container = React.useRef(null);
+
+  React.useEffect(() => {
     var con = $(document.createElement('div'));
-    this.container = con;
+    container.current = con;
+
     con.hide();
     document.body.appendChild(con[0]);
-    this.componentDidUpdate();
-  },
-  componentDidUpdate: function () {
-    ReactDOM.unstable_renderSubtreeIntoContainer(
-      this,
-      this.props.children,
-      this.container[0]
-    );
-    var className = this.props.className;
-    if (this._className !== className) {
-      this._className = className;
-      this.container.removeClass();
-      className && this.container.addClass(className);
+  }, []);
+
+  React.useEffect(() => {
+    var className = props.className;
+    if (container.current && container.current.attr('class') !== className) {
+      container.current.removeClass();
+      className && container.current.addClass(className);
     }
-  },
-  componentWillUnmount: function () {
-    ReactDOM.unmountComponentAtNode(this.container[0]);
-    document.body.removeChild(this.container[0]);
-  },
-  show: function () {
-    if (this.isVisible()) {
+  }, [props.className]);
+
+  React.useEffect(() => {
+    return () => {
+      if (container.current) {
+        document.body.removeChild(container.current[0]);
+      }
+    };
+  }, []);
+
+  const show = () => {
+    if (isVisible()) {
       return;
     }
-    this.container.show('fast');
-  },
-  isVisible: function () {
-    return this.container.is(':visible');
-  },
-  hide: function () {
-    this.container.hide('fast');
-  },
-  destroy: function () {
-    this.hide();
-    this.container && this.componentWillUnmount();
-  },
-  render: function () {
-    return null;
-  }
-});
+    container.current.show('fast');
+  };
+
+  const isVisible = () => {
+    return container.current.is(':visible');
+  };
+
+  const hide = () => {
+    container.current.hide('fast');
+  };
+
+  const destroy = () => {
+    hide();
+    container.current && container.current.remove();
+  };
+
+  return container.current ? createPortal(props.children, container.current[0]) : null;
+}
+
 
 module.exports = Portal;

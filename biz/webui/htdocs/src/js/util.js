@@ -1225,8 +1225,8 @@ function harToSession(entry) {
   }
   var times = entry.whistleTimes || '';
   var startTime = new Date(
-          times.startTime || entry.startedDateTime
-        ).getTime();
+    times.startTime || entry.startedDateTime
+  ).getTime();
   if (isNaN(startTime)) {
     return;
   }
@@ -1278,9 +1278,9 @@ function harToSession(entry) {
     if (resCtn.base64) {
       res.base64 = resCtn.base64;
     } else if (
-            getContentType(resCtn.mimeType) === 'IMG' ||
+      getContentType(resCtn.mimeType) === 'IMG' ||
             (text.length % 4 === 0 && /^[a-z\d+/]+={0,2}$/i.test(text))
-          ) {
+    ) {
       res.base64 = text;
     } else {
       res.body = text;
@@ -1317,17 +1317,17 @@ function harToSession(entry) {
     startTime = Math.floor(startTime + getTimeFromHar(timings.dns));
     session.dnsTime = startTime;
     startTime = Math.floor(
-            startTime +
+      startTime +
               getTimeFromHar(timings.connect) +
               getTimeFromHar(timings.ssl) +
               getTimeFromHar(timings.send) +
               getTimeFromHar(timings.blocked) +
               getTimeFromHar(timings.wait)
-          );
+    );
     session.requestTime = startTime;
     startTime = Math.floor(
-            startTime + getTimeFromHar(timings.receive)
-          );
+      startTime + getTimeFromHar(timings.receive)
+    );
     session.responseTime = startTime;
     session.endTime = Math.max(startTime, endTime);
   }
@@ -1397,6 +1397,9 @@ exports.escape = function (str) {
 };
 
 function findArray(arr, cb) {
+  if (!arr) {
+    return undefined;
+  }
   if (typeof arr.find === 'function') {
     return arr.find(cb);
   }
@@ -1895,10 +1898,10 @@ function getJson(data, isReq, decode) {
         json: body,
         isJSONText: isJSONText,
         str: (window._$hasBigNumberJson ? json2 : JSON).stringify(
-            body,
-            null,
-            '    '
-          )
+          body,
+          null,
+          '    '
+        )
       }
       : '';
   }
@@ -3359,17 +3362,17 @@ var SPACE_MAP = {
 exports.getKeyPath = function (keys) {
   var last = keys.length - 1;
   return keys
-        .map(function(key, i) {
-          key = String(key).replace(ESCAPE_CHARS_RE, function(_, s1, c1, s2, c2) {
-            if (c1) {
-              return s1 + s1 + (SPACE_MAP[c1] || c1);
-            }
-            return s2 + s2 + c2;
-          });
-          if (i < last && BACK_SLASH_RE.test(key)) {
-            key += RegExp['$&'];
-          }
-          return key;
-        })
-        .join('.');
+    .map(function(key, i) {
+      key = String(key).replace(ESCAPE_CHARS_RE, function(_, s1, c1, s2, c2) {
+        if (c1) {
+          return s1 + s1 + (SPACE_MAP[c1] || c1);
+        }
+        return s2 + s2 + c2;
+      });
+      if (i < last && BACK_SLASH_RE.test(key)) {
+        key += RegExp['$&'];
+      }
+      return key;
+    })
+    .join('.');
 };

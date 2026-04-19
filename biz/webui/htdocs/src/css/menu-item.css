@@ -7,7 +7,7 @@
   border-radius: 2px;
   outline: none;
 }
-.w-menu-item .glyphicon-cloud {
+.w-menu-item .bi-cloud {
   vertical-align: text-bottom;
 }
 .w-menu-item a {
@@ -29,20 +29,20 @@
   overflow-x: hidden;
   overflow-y: auto;
 }
-.w-menu-item a .glyphicon,
+.w-menu-item a .bi,
 .w-menu-item input {
   margin-right: 8px;
   font-size: 12px;
   vertical-align: text-bottom;
 }
-.w-menu-item a .glyphicon {
+.w-menu-item a .bi {
   vertical-align: initial;
 }
-.w-menu-item a .glyphicon-ok,
-.w-menu-item a .glyphicon-plus {
+.w-menu-item a .bi-check,
+.w-menu-item a .bi-plus {
   color: var(--c-ok);
 }
-.w-create-menu-item a .glyphicon-plus {
+.w-create-menu-item a .bi-plus {
   color: var(--c-default);
 }
 .w-network-menu-item .w-menu-options a {

@@ -141,6 +141,7 @@ exports.filterIsEnabled = function () {
 };
 
 function updateRulesInfo(data) {
+  if (!data) { return; }
   var enabledCount = data.enabledCount || 0;
   exports.backRulesFirst = data.backRulesFirst;
   if (exports.enabledRulesCount !== enabledCount) {
@@ -239,12 +240,12 @@ function getFilterText() {
     ? {
       disabledFilterText: settings.disabledFilterText,
       filterText: util
-          .toString(settings.filterText)
-          .substring(0, MAX_INCLUDE_LEN),
+        .toString(settings.filterText)
+        .substring(0, MAX_INCLUDE_LEN),
       disabledExcludeText: settings.disabledExcludeText,
       excludeText: util
-          .toString(settings.excludeText)
-          .substring(0, MAX_EXCLUDE_LEN)
+        .toString(settings.excludeText)
+        .substring(0, MAX_EXCLUDE_LEN)
     }
     : {
       filterText: '',
@@ -381,18 +382,18 @@ function checkFilter(item, list) {
       break;
     case 'headers':
       if (
-          checkFilterField(util.objectToString(item.req.headers), filter, true)
-        ) {
+        checkFilterField(util.objectToString(item.req.headers), filter, true)
+      ) {
         return true;
       }
       break;
     case 'host':
       if (
-          checkFilterField(
-            item.isHttps ? item.url : util.getHost(item.url),
-            filter
-          )
-        ) {
+        checkFilterField(
+          item.isHttps ? item.url : util.getHost(item.url),
+          filter
+        )
+      ) {
         return true;
       }
       break;
@@ -403,8 +404,8 @@ function checkFilter(item, list) {
       break;
     default:
       if (
-          checkFilterField((item.isHttps ? 'tunnel://' : '') + item.url, filter)
-        ) {
+        checkFilterField((item.isHttps ? 'tunnel://' : '') + item.url, filter)
+      ) {
         return true;
       }
     }
@@ -591,8 +592,8 @@ var COMPOSE_CONF = $.extend(
     contentType: 'application/json',
     processData: false
   },
-    DEFAULT_CONF
-  );
+  DEFAULT_CONF
+);
 
 function createCompose(cancel) {
   return createCgiObj( {
@@ -2049,18 +2050,18 @@ exports.getPlugin = function (name) {
 
 exports.getInstalledPlugins = function () {
   return Object.keys(pluginsMap).sort(util.getPluginComparator(pluginsMap))
-  .map(function (name) {
-    var plugin = pluginsMap[name];
-    var disabled = !!isDisabledPlugin(name);
-    name = name.slice(0, -1);
-    return {
-      active: !disabledPlugins[name],
-      disabled: disabled,
-      name: name,
-      moduleName: plugin.moduleName,
-      version: plugin.version
-    };
-  });
+    .map(function (name) {
+      var plugin = pluginsMap[name];
+      var disabled = !!isDisabledPlugin(name);
+      name = name.slice(0, -1);
+      return {
+        active: !disabledPlugins[name],
+        disabled: disabled,
+        name: name,
+        moduleName: plugin.moduleName,
+        version: plugin.version
+      };
+    });
 };
 
 exports.setDisabledPlugins = function(plugins) {

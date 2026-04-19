@@ -15,261 +15,255 @@ var MAX_JSON_LEN = 32768;
 var MAX_SAVE_LEN = 5120;
 var MAX_TEXT_LEN = 5120;
 var MAX_IMAGE_SIZE = 1024 * 1024 * 3;
-var findDOMNode = ReactDOM.findDOMNode;
 
-var ToolBox = React.createClass({
-  getInitialState: function () {
-    return {
-      qrcodeValue: util
-        .toString(storage.get('qrcodeValue'))
-        .substring(0, MAX_QRCODE_LEN),
-      jsonValue: util
-        .toString(storage.get('jsonValue'))
-        .substring(0, MAX_SAVE_LEN),
-      codecText: util
-        .toString(storage.get('codecText'))
-        .substring(0, MAX_TEXT_LEN)
-    };
-  },
-  _saveQRCodeValue: function () {
-    storage.set('qrcodeValue', this.state.qrcodeValue);
-  },
-  saveQRCodeValue: function () {
-    clearTimeout(this.qrcodeTimer);
-    this.qrcodeTimer = setTimeout(this._saveQRCodeValue, 1000);
-  },
-  _saveJSONValue: function () {
-    var value = this.state.jsonValue;
+var ToolBox = React.memo(function ToolBox(props) {
+  var _React$useState = React.useState({
+    qrcodeValue: util.toString(storage.get('qrcodeValue')).substring(0, MAX_QRCODE_LEN),
+    jsonValue: util.toString(storage.get('jsonValue')).substring(0, MAX_SAVE_LEN),
+    codecText: util.toString(storage.get('codecText')).substring(0, MAX_TEXT_LEN),
+    domainValue: ''
+  }),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  var qrcodeDialogRef = React.useRef(null);
+  var textDialogRef = React.useRef(null);
+  var uploadFileRef = React.useRef(null);
+  var uploadFileFormRef = React.useRef(null);
+
+  function saveQRCodeValue(value) {
+    clearTimeout(state.qrcodeTimer);
+    setTimeout(function() {
+      storage.set('qrcodeValue', value);
+    }, 1000);
+  }
+
+  function saveJSONValue(value) {
     if (value.length <= MAX_SAVE_LEN) {
       storage.set('jsonValue', value);
     }
-  },
-  _saveCodecText: function () {
-    var value = this.state.codecText;
+  }
+
+  function saveCodecText(value) {
     if (value.length <= MAX_TEXT_LEN) {
       storage.set('codecText', value);
     }
-  },
-  saveCodecText: function () {
-    clearTimeout(this.codecTimer);
-    this.codecTimer = setTimeout(this._saveCodecText, 1000);
-  },
-  onJSONChange: function (e) {
-    this.setState(
-      {
-        jsonValue: e.target.value
-      },
-      this._saveJSONValue
-    );
-  },
-  onForamt: function (e) {
-    util.handleFormat(e, this.formatJSON);
+  }
+
+  function onJSONChange(e) {
+    var value = e.target.value;
+    setState(function(prev) { return Object.assign({}, prev, { jsonValue: value }); });
+    saveJSONValue(value);
+  }
+
+  function onFormat(e) {
+    util.handleFormat(e, formatJSON);
     util.handleTab(e);
-  },
-  onCodecChange: function (e) {
-    this.setState(
-      {
-        codecText: e.target.value
-      },
-      this._saveCodecText
-    );
-  },
-  generageQRCode: function () {
-    this.refs.qrcodeDialog.show(this.state.qrcodeValue);
-  },
-  parseJSON: function () {
-    events.trigger('showJsonViewDialog', this.state.jsonValue);
-  },
-  formatJSON: function() {
-    var value = this.state.jsonValue;
+  }
+
+  function onCodecChange(e) {
+    var value = e.target.value;
+    setState(function(prev) { return Object.assign({}, prev, { codecText: value }); });
+    saveCodecText(value);
+  }
+
+  function generageQRCode() {
+    qrcodeDialogRef.current && qrcodeDialogRef.current.show(state.qrcodeValue);
+  }
+
+  function parseJSON() {
+    events.trigger('showJsonViewDialog', state.jsonValue);
+  }
+
+  function formatJSON() {
+    var value = state.jsonValue;
     value = value && util.parseRawJson(value);
     if (!value) {
       return;
     }
-    this.setState({
-      jsonValue: JSON.stringify(value, null, '  ')
-    }, this._saveJSONValue);
-  },
-  encode: function () {
+    var formatted = JSON.stringify(value, null, '  ');
+    setState(function(prev) { return Object.assign({}, prev, { jsonValue: formatted }); });
+    saveJSONValue(formatted);
+  }
+
+  function encode() {
     try {
-      var value = util.toBase64(this.state.codecText);
-      this.refs.textDialog.show(value);
+      var value = util.toBase64(state.codecText);
+      textDialogRef.current && textDialogRef.current.show(value);
     } catch (e) {
       win.alert(e.message);
     }
-  },
-  decode: function () {
+  }
+
+  function decode() {
     try {
-      var value = util.decodeBase64(this.state.codecText).text;
-      this.refs.textDialog.show(value);
+      var value = util.decodeBase64(state.codecText).text;
+      textDialogRef.current && textDialogRef.current.show(value);
     } catch (e) {
       win.alert(e.message);
     }
-  },
-  uploadFile: function () {
-    findDOMNode(this.refs.uploadFile).click();
-  },
-  readFile: function () {
-    var self = this;
-    var file = new FormData(findDOMNode(this.refs.uploadFileForm)).get('file');
+  }
+
+  function uploadFile() {
+    uploadFileRef.current && uploadFileRef.current.click();
+  }
+
+  function readFile() {
+    var file = new FormData(uploadFileFormRef.current).get('file');
     if (!(file.size <= MAX_IMAGE_SIZE)) {
       return win.alert('Maximum file size: 3MB');
     }
     var type = 'data:' + file.type + ';base64,';
+    var self = this;
     util.readFileAsBase64(file, function (base64) {
-      findDOMNode(self.refs.uploadFile).value = '';
-      self.refs.textDialog.show(type + base64, base64, file.name);
+      uploadFileRef.current.value = '';
+      textDialogRef.current && textDialogRef.current.show(type + base64, base64, file.name);
     });
-  },
-  onQRCodeChange: function (e) {
-    this.setState(
-      {
-        qrcodeValue: e.target.value
-      },
-      this.saveQRCodeValue
-    );
-  },
-  onDomainChange: function (e) {
-    this.setState({
-      domainValue: e.target.value
-    });
-  },
-  generateCert: function () {
+  }
+
+  function onQRCodeChange(e) {
+    var value = e.target.value;
+    setState(function(prev) { return Object.assign({}, prev, { qrcodeValue: value }); });
+    saveQRCodeValue(value);
+  }
+
+  function onDomainChange(e) {
+    setState(function(prev) { return Object.assign({}, prev, { domainValue: e.target.value }); });
+  }
+
+  function generateCert() {
     window.open(
-      'cgi-bin/create-cert?domain=' + encodeURIComponent(this.state.domainValue),
+      'cgi-bin/create-cert?domain=' + encodeURIComponent(state.domainValue),
       'downloadTargetFrame'
     );
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  render: function () {
-    var state = this.state;
-    var qrcodeValue = state.qrcodeValue;
-    var jsonValue = state.jsonValue;
-    var domainValue = state.domainValue;
-    var codecText = state.codecText;
-    var emptyJson = !NOT_EMPTY_RE.test(jsonValue);
-    var emptyCodec = !NOT_EMPTY_RE.test(codecText);
-
-    return (
-      <div
-        className={
-          'fill v-box w-tool-box ' +
-          (this.props.hide ? 'hide' : '')
-        }
-      >
-        <div className="w-detail-inspectors-title">
-          <Icon name="qrcode" />QRCode
-          <button
-            className="btn btn-primary"
-            disabled={!NOT_EMPTY_RE.test(qrcodeValue)}
-            onClick={this.generageQRCode}
-          >
-            Show
-          </button>
-        </div>
-        <textarea
-          onChange={this.onQRCodeChange}
-          onKeyDown={util.handleTab}
-          value={qrcodeValue}
-          className="w-tool-box-ctn"
-          maxLength={MAX_QRCODE_LEN}
-          placeholder="Enter URL or text"
-        />
-        <div className="w-detail-inspectors-title">
-          <Icon name="pencil" />JSON
-          <button
-            className="btn btn-primary"
-            disabled={emptyJson}
-            onClick={this.parseJSON}
-            style={{marginLeft: 10}}
-          >
-            Inspect
-          </button>
-          <button
-            className="btn btn-default"
-            disabled={emptyJson}
-            onClick={this.formatJSON}
-          >
-            Format
-          </button>
-        </div>
-        <textarea
-          onChange={this.onJSONChange}
-          value={jsonValue}
-          className="w-tool-box-ctn"
-          maxLength={MAX_JSON_LEN}
-          placeholder="Enter JSON text"
-          onKeyDown={this.onForamt}
-        />
-        <div className="w-detail-inspectors-title" style={{ height: 20 }}>
-          <Icon name="eye-close" />Base64
-          <button
-            className="btn btn-primary"
-            style={{marginLeft: 10}}
-            onClick={this.uploadFile}
-          >
-            Upload
-          </button>
-          <button
-            className="btn btn-default"
-            style={{marginLeft: 10}}
-            disabled={emptyCodec}
-            onClick={this.encode}
-          >
-            Encode
-          </button>
-          <button
-            className="btn btn-default"
-            disabled={emptyCodec}
-            onClick={this.decode}
-          >
-            Decode
-          </button>
-        </div>
-        <textarea
-          onChange={this.onCodecChange}
-          onKeyDown={util.handleTab}
-          value={codecText}
-          className="w-tool-box-ctn"
-          maxLength={MAX_TEXT_LEN}
-          placeholder="Enter text"
-        />
-        <div className="w-detail-inspectors-title">
-          <Icon name="certificate" />Certificate
-        </div>
-        <div className="box w-generate-cert">
-          <input
-            className="fill"
-            maxLength="256"
-            placeholder="Enter certificate domain name"
-            value={domainValue}
-            onChange={this.onDomainChange}
-          />
-          <button
-            className="btn btn-primary"
-            disabled={!domainValue || !URL_RE.test(domainValue)}
-            onClick={this.generateCert}
-          >
-            Download
-          </button>
-        </div>
-        <QRCodeDialog ref="qrcodeDialog" />
-        <TextDialog ref="textDialog" />
-        <form
-          ref="uploadFileForm"
-          encType="multipart/form-data"
-          style={{ display: 'none' }}
-        >
-          <input
-            ref="uploadFile"
-            onChange={this.readFile}
-            name="file"
-            type="file"
-          />
-        </form>
-      </div>
-    );
   }
+
+  var qrcodeValue = state.qrcodeValue;
+  var jsonValue = state.jsonValue;
+  var domainValue = state.domainValue;
+  var codecText = state.codecText;
+  var emptyJson = !NOT_EMPTY_RE.test(jsonValue);
+  var emptyCodec = !NOT_EMPTY_RE.test(codecText);
+
+  return (
+    <div
+      className={
+        'fill v-box w-tool-box ' +
+        (props.hide ? 'hide' : '')
+      }
+    >
+      <div className="w-detail-inspectors-title">
+        <Icon name="qrcode" />QRCode
+        <button
+          className="btn btn-primary"
+          disabled={!NOT_EMPTY_RE.test(qrcodeValue)}
+          onClick={generageQRCode}
+        >
+          Show
+        </button>
+      </div>
+      <textarea
+        onChange={onQRCodeChange}
+        onKeyDown={util.handleTab}
+        value={qrcodeValue}
+        className="w-tool-box-ctn"
+        maxLength={MAX_QRCODE_LEN}
+        placeholder="Enter URL or text"
+      />
+      <div className="w-detail-inspectors-title">
+        <Icon name="pencil" />JSON
+        <button
+          className="btn btn-primary"
+          disabled={emptyJson}
+          onClick={parseJSON}
+          style={{marginLeft: 10}}
+        >
+          Inspect
+        </button>
+        <button
+          className="btn btn-secondary"
+          disabled={emptyJson}
+          onClick={formatJSON}
+        >
+          Format
+        </button>
+      </div>
+      <textarea
+        onChange={onJSONChange}
+        value={jsonValue}
+        className="w-tool-box-ctn"
+        maxLength={MAX_JSON_LEN}
+        placeholder="Enter JSON text"
+        onKeyDown={onFormat}
+      />
+      <div className="w-detail-inspectors-title" style={{ height: 20 }}>
+        <Icon name="eye-close" />Base64
+        <button
+          className="btn btn-primary"
+          style={{marginLeft: 10}}
+          onClick={uploadFile}
+        >
+          Upload
+        </button>
+        <button
+          className="btn btn-secondary"
+          style={{marginLeft: 10}}
+          disabled={emptyCodec}
+          onClick={encode}
+        >
+          Encode
+        </button>
+        <button
+          className="btn btn-secondary"
+          disabled={emptyCodec}
+          onClick={decode}
+        >
+          Decode
+        </button>
+      </div>
+      <textarea
+        onChange={onCodecChange}
+        onKeyDown={util.handleTab}
+        value={codecText}
+        className="w-tool-box-ctn"
+        maxLength={MAX_TEXT_LEN}
+        placeholder="Enter text"
+      />
+      <div className="w-detail-inspectors-title">
+        <Icon name="certificate" />Certificate
+      </div>
+      <div className="box w-generate-cert">
+        <input
+          className="fill"
+          maxLength="256"
+          placeholder="Enter certificate domain name"
+          value={domainValue}
+          onChange={onDomainChange}
+        />
+        <button
+          className="btn btn-primary"
+          disabled={!domainValue || !URL_RE.test(domainValue)}
+          onClick={generateCert}
+        >
+          Download
+        </button>
+      </div>
+      <QRCodeDialog ref={qrcodeDialogRef} />
+      <TextDialog ref={textDialogRef} />
+      <form
+        ref={uploadFileFormRef}
+        encType="multipart/form-data"
+        style={{ display: 'none' }}
+      >
+        <input
+          ref={uploadFileRef}
+          onChange={readFile}
+          name="file"
+          type="file"
+        />
+      </form>
+    </div>
+  );
 });
 
 module.exports = ToolBox;

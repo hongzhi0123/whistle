@@ -48,11 +48,11 @@
   text-align: left;
   width: 120px;
 }
-.w-ns-columns label .glyphicon-edit {
+.w-ns-columns label .bi-pencil {
   margin-left: 5px;
   cursor: pointer;
 }
-.w-ns-columns label .glyphicon-edit:hover {
+.w-ns-columns label .bi-pencil:hover {
   color: var(--c-link);
 }
 .w-ns-columns .btn {
@@ -95,7 +95,7 @@
   width: 160px;
   display: inline-block;
 }
-.w-ns-own .glyphicon-tree-conifer {
+.w-ns-own .bi-tree {
   margin: -3px 2px 0 0;
 }
 .w-network-custom-col {

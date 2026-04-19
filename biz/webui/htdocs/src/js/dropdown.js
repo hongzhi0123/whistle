@@ -3,113 +3,112 @@ var React = require('react');
 var util = require('./util');
 var Icon = require('./icon');
 
-var DropDown = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  onChange: function (option) {
-    var onChange = this.props.onChange;
-    if (onChange) {
-      onChange(option);
+function DropDown(props) {
+  var selectedOptionState = React.useState(null);
+  var selectedOption = selectedOptionState[0];
+  var setSelectedOption = selectedOptionState[1];
+  var hoverState = React.useState(false);
+  var hover = hoverState[0];
+  var setHover = hoverState[1];
+
+  var onChange = React.useCallback(function (option) {
+    if (props.onChange) {
+      props.onChange(option);
     }
-    if (this.props.value == null) {
-      this.setState({
-        selectedOption: option
-      });
+    if (props.value == null) {
+      setSelectedOption(option);
     }
-  },
-  onMouseEnter: function () {
-    var onBeforeShow = this.props.onBeforeShow;
-    if (onBeforeShow) {
-      onBeforeShow();
+  }, [props.onChange, props.value]);
+
+  var onMouseEnter = React.useCallback(function () {
+    if (props.onBeforeShow) {
+      props.onBeforeShow();
     }
-    this.setState({ hover: true });
-  },
-  onMouseLeave: function () {
-    this.setState({ hover: false });
-  },
-  getSelectedOption: function () {
-    var props = this.props;
+    setHover(true);
+  }, [props.onBeforeShow]);
+
+  var onMouseLeave = React.useCallback(function () {
+    setHover(false);
+  }, []);
+
+  var help = props.help;
+  var options = props.options || [];
+  var firstOption = options[0] || {};
+  var disabled = props.disabled;
+
+  var getSelectedOption = function () {
     var value = props.value;
     if (value == null) {
       return;
     }
-    return util.findArray(props.options, function (item) {
+    return util.findArray(options, function (item) {
       return item === value || item.value === value;
     });
-  },
-  render: function () {
-    var self = this;
-    var help = self.props.help;
-    var options = self.props.options || [];
-    var firstOption = options[0] || {};
-    var disabled = self.props.disabled;
-    var selectedOption =
-      this.getSelectedOption() || self.state.selectedOption || firstOption;
+  };
 
-    return (
+  var curSelected = getSelectedOption() || selectedOption || firstOption;
+
+  return (
+    <div
+      className="dropdown w-dropdown"
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <div
-        className="dropdown w-dropdown"
-        onMouseEnter={self.onMouseEnter}
-        onMouseLeave={self.onMouseLeave}
+        style={{
+          color:
+            curSelected === firstOption
+              ? undefined
+              : curSelected.color || 'var(--c-error)'
+        }}
+        title={curSelected.text}
+        className={
+          'dropdown-toggle w-dropdown-text' + (disabled ? ' w-disabled' : '')
+        }
       >
-        <div
-          style={{
-            color:
-              selectedOption === firstOption
-                ? undefined
-                : selectedOption.color || 'var(--c-error)'
-          }}
-          title={selectedOption.text}
-          className={
-            'dropdown-toggle w-dropdown-text' + (disabled ? ' w-disabled' : '')
-          }
-        >
-          {selectedOption.icon ? (
-            <Icon name={selectedOption.icon} />
-          ) : undefined}
-          {selectedOption.text}
-          <span className="caret"></span>
-        </div>
-        <ul
-          style={{
-            display: !disabled && self.state.hover ? 'block' : 'none',
-            padding: help ? undefined : 0
-          }}
-          className="dropdown-menu"
-        >
-          {options.map(function (option) {
-            return (
-              <li
-                key={option.value}
-                title={option.text}
-                data-value={option.value}
-                onClick={function () {
-                  self.onMouseLeave();
-                  if (option === selectedOption) {
-                    return;
-                  }
-                  self.onChange(option);
-                }}
-              >
-                {option.icon ? <Icon name={option.icon} /> : undefined}
-                {option.text}
-              </li>
-            );
-          })}
-          {help ? <li role="separator" className="divider"></li> : undefined}
-          {help ? (
-            <li style={{ padding: 0 }}>
-              <a href={help} target="_blank">
-                <Icon name="question-sign" />
-                Help
-              </a>
-            </li>
-          ) : undefined}
-        </ul>
+        {curSelected.icon ? (
+          <Icon name={curSelected.icon} />
+        ) : undefined}
+        {curSelected.text}
       </div>
-    );
-  }
-});
+      <ul
+        style={{
+          display: !disabled && hover ? 'block' : 'none',
+          padding: help ? undefined : 0
+        }}
+        className="dropdown-menu"
+      >
+        {options.map(function (option) {
+          return (
+            <li
+              key={option.value}
+              title={option.text}
+              data-value={option.value}
+              onClick={function () {
+                onMouseLeave();
+                if (option === curSelected) {
+                  return;
+                }
+                onChange(option);
+              }}
+            >
+              {option.icon ? <Icon name={option.icon} /> : undefined}
+              {option.text}
+            </li>
+          );
+        })}
+        {help ? <li role="separator" className="divider"></li> : undefined}
+        {help ? (
+          <li style={{ padding: 0 }}>
+            <a href={help} target="_blank" rel="noreferrer">
+              <Icon name="question-sign" />
+              Help
+            </a>
+          </li>
+        ) : undefined}
+      </ul>
+    </div>
+  );
+}
 
 module.exports = DropDown;

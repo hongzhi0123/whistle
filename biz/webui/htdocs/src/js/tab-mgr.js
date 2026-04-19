@@ -5,27 +5,25 @@ var events = require('./events');
 
 var MAX_IFRAME_COUNT = 6;
 
-var TabMgr = React.createClass({
-  getInitialState: function () {
-    this.initedTabs = {};
-    return {};
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  componentDidMount: function () {
-    var self = this;
+var TabMgr = React.memo(function TabMgr(props) {
+  var initedTabsRef = React.useRef({});
+  var tabRefs = React.useRef({});
+
+  React.useEffect(function() {
     events.on('setComposer', function () {
-      var modal = !self.props.hide && self.props.modal;
+      var modal = !props.hide && props.modal;
       if (modal) {
-        var elem = self.refs[self.props.active];
-        elem && elem.compose(modal);
+        var elem = tabRefs.current[props.active];
+        elem && elem.compose && elem.compose(modal);
       }
     });
-  },
-  isInited: function (tab) {
-    var cache = this.initedTabs;
+  }, [props.hide, props.modal, props.active]);
+
+  function isInited(tab) {
+    var cache = initedTabsRef.current;
     var action = tab.action;
     var exists = cache[action] != null;
-    if (this.props.active !== tab.plugin) {
+    if (props.active !== tab.plugin) {
       return exists;
     }
     if (exists) {
@@ -47,44 +45,41 @@ var TabMgr = React.createClass({
         delete cache[destroyKey];
       }
     }
-    this.initedTabs[action] = Date.now();
+    initedTabsRef.current[action] = Date.now();
     return true;
-  },
-  render: function () {
-    var self = this;
-    var props = self.props;
-    var tabs = props.tabs;
-    var hide = props.hide;
-    var active = props.active;
-    var hideAll = true;
-    tabs = tabs.map(function (tab) {
-      var hideTab = hide || active !== tab.plugin;
-      if (!hideTab) {
-        hideAll = false;
-      }
-      return (
-        self.isInited(tab) && (
-          <TabFrame
-            ref={tab.plugin}
-            key={tab.plugin}
-            src={tab.action}
-            hide={hideTab}
-          />
-        )
-      );
-    });
-    return (
-      <div
-        className={
-          'fill v-box ' +
-          (props.className || '') +
-          (hideAll ? ' hide' : '')
-        }
-      >
-        {tabs}
-      </div>
-    );
   }
+
+  var tabs = props.tabs;
+  var hide = props.hide;
+  var active = props.active;
+  var hideAll = true;
+  var renderedTabs = tabs.map(function (tab) {
+    var hideTab = hide || active !== tab.plugin;
+    if (!hideTab) {
+      hideAll = false;
+    }
+    return (
+      isInited(tab) && (
+        <TabFrame
+          ref={function(ref) { tabRefs.current[tab.plugin] = ref; }}
+          key={tab.plugin}
+          src={tab.action}
+          hide={hideTab}
+        />
+      )
+    );
+  });
+  return (
+    <div
+      className={
+        'fill v-box ' +
+        (props.className || '') +
+        (hideAll ? ' hide' : '')
+      }
+    >
+      {renderedTabs}
+    </div>
+  );
 });
 
 module.exports = TabMgr;

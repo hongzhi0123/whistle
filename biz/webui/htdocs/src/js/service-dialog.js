@@ -11,42 +11,29 @@ var LOGIN_PATH_RE = /^\/?login(?:\?|$)/;
 var bridgeApi;
 var serviceApi;
 
-var ServiceDialog = React.createClass({
-  componentDidMount: function () {
-    var self = this;
-    events.on('showService', self.showService);
-    events.on('hideService', self.hideService);
-    events.on('whistleIdChanged', function () {
-      var onWhistleIdChange = self.getServiceFunc('onWhistleIdChange');
-      onWhistleIdChange && onWhistleIdChange(dataCenter.whistleId);
-    });
-    events.on('hasWhistleTokenChanged', function () {
-      var onHasWhistleTokenChange = self.getServiceFunc('onHasWhistleTokenChange');
-      if (onHasWhistleTokenChange) {
-        var hasToken = dataCenter.hasWhistleToken;
-        var dialogElem = $('.w-service-dialog');
-        if (hasToken && dialogElem.hasClass('w-login-dialog')) {
-          self.showService();
-        }
-        onHasWhistleTokenChange(hasToken);
-      }
-      self.setState({});
-    });
-  },
-  getServiceFunc: function (fn) {
-    serviceApi = serviceApi || util.getServiceApi(this.refs.serviceDialog.getWindow(), bridgeApi);
+function ServiceDialog() {
+  var serviceDialogRef = React.useRef(null);
+  var _React$useState = React.useState(0),
+      forceUpdate = function () { _React$useState[1](function (c) { return c + 1; }); };
+
+  var getServiceFunc = React.useCallback(function (fn) {
+    serviceApi = serviceApi || util.getServiceApi(serviceDialogRef.current.getWindow(), bridgeApi);
     if (!fn || !serviceApi) {
       return serviceApi;
     }
-    fn = serviceApi[fn];
-    return typeof fn === 'function' ? fn.bind(serviceApi) : null;
-  },
-  showService: function (_, path) {
-    var self = this;
-    var dialog = self.refs.serviceDialog;
+    var f = serviceApi[fn];
+    return typeof f === 'function' ? f.bind(serviceApi) : null;
+  }, []);
+
+  var hideService = React.useCallback(function () {
+    serviceDialogRef.current.hide();
+  }, []);
+
+  var showService = React.useCallback(function (_, path) {
+    var dialog = serviceDialogRef.current;
     var dialogElem = $('.w-service-dialog');
     if (LOGIN_PATH_RE.test(path)) {
-      var showLoginDialog = self.getServiceFunc('showLoginDialog');
+      var showLoginDialog = getServiceFunc('showLoginDialog');
       if (showLoginDialog) {
         showLoginDialog();
         dialogElem.removeClass('w-login-dialog');
@@ -56,16 +43,41 @@ var ServiceDialog = React.createClass({
     } else {
       dialogElem.removeClass('w-login-dialog');
     }
-    bridgeApi = bridgeApi || getServiceBridge(self.hideService);
+    bridgeApi = bridgeApi || getServiceBridge(hideService);
     dialog.show(util.getServiceUrl(dialog.getWindow(), path, bridgeApi));
-  },
-  hideService: function () {
-    this.refs.serviceDialog.hide();
-  },
-  render: function () {
-    var className = 'w-service-dialog' + (dataCenter.hasWhistleToken ? '' : ' w-login-dialog');
-    return <LargeDialog className={className} ref="serviceDialog" hideButton="1" />;
-  }
-});
+  }, []);
+
+  React.useEffect(function () {
+    events.on('showService', showService);
+    events.on('hideService', hideService);
+    var onWhistleIdChanged = function () {
+      var onWhistleIdChange = getServiceFunc('onWhistleIdChange');
+      onWhistleIdChange && onWhistleIdChange(dataCenter.whistleId);
+    };
+    var onHasWhistleTokenChanged = function () {
+      var onHasWhistleTokenChange = getServiceFunc('onHasWhistleTokenChange');
+      if (onHasWhistleTokenChange) {
+        var hasToken = dataCenter.hasWhistleToken;
+        var dialogElem = $('.w-service-dialog');
+        if (hasToken && dialogElem.hasClass('w-login-dialog')) {
+          showService();
+        }
+        onHasWhistleTokenChange(hasToken);
+      }
+      forceUpdate();
+    };
+    events.on('whistleIdChanged', onWhistleIdChanged);
+    events.on('hasWhistleTokenChanged', onHasWhistleTokenChanged);
+    return function () {
+      events.off('showService', showService);
+      events.off('hideService', hideService);
+      events.off('whistleIdChanged', onWhistleIdChanged);
+      events.off('hasWhistleTokenChanged', onHasWhistleTokenChanged);
+    };
+  }, []);
+
+  var className = 'w-service-dialog' + (dataCenter.hasWhistleToken ? '' : ' w-login-dialog');
+  return <LargeDialog className={className} ref={serviceDialogRef} hideButton="1" />;
+}
 
 module.exports = ServiceDialog;

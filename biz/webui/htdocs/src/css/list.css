@@ -22,7 +22,7 @@
   outline: none;
   cursor: default;
 }
-.w-list-data a .glyphicon-ok {
+.w-list-data a .bi-check {
   position: absolute;
   top: 50%;
   right: 10px;
@@ -59,7 +59,7 @@
 .w-list-data .w-selected {
   font-weight: 500;
 }
-.w-list-data .w-selected .glyphicon-ok {
+.w-list-data .w-selected .bi-check {
   display: inline-block;
 }
 .w-list-data span.w-whistle-tpl {
@@ -88,14 +88,14 @@
   color: var(--c-default);
 }
 
-.w-list-group .glyphicon, .w-list-group-icon.glyphicon-triangle-right {
+.w-list-group .bi, .w-list-group-icon.bi-caret-right-fill {
   font-size: 10px;
   opacity: .5;
   transform: scale(0.8);
   margin-right: 2px;
 }
 
-.w-list-group-icon.glyphicon-triangle-right {
+.w-list-group-icon.bi-caret-right-fill {
   margin-right: -2px;
 }
 
@@ -144,7 +144,7 @@
   font-weight: bold;
 }
 
-.w-enabled-rules-btn .glyphicon-ok[data-name="enabledRules"] {
+.w-enabled-rules-btn .bi-check[data-name="enabledRules"] {
   color: var(--c-ok);
   margin-right: 5px;
   margin-top: -2px;

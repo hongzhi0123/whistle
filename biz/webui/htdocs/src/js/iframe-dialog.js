@@ -12,51 +12,55 @@ function onWhistlePluginOptionModalReady(init, win) {
   }
 }
 
-var IframeDialog = React.createClass({
-  getInitialState: function() {
-    return {};
-  },
-  show: function(plugin) {
-    var self = this;
-    self._hideDialog = false;
-    self.setState(plugin, function() {
-      self.refs.iframeDialog.show();
-    });
-  },
-  hide: function() {
-    this.refs.iframeDialog.hide();
-    this._hideDialog = true;
-  },
-  shouldComponentUpdate: function () {
-    return this._hideDialog === false;
-  },
-  render: function() {
-    var state = this.state;
-    var disabled = state.disabled;
-    var name = state.name;
-    var url = state.url;
-    var favicon = state.favicon ? <img src={state.favicon} /> : null;
-    var className = 'w-plugins-tab inline-align-items' + (disabled ? ' w-plugin-tab-disabled' : '');
+var IframeDialog = React.forwardRef(function IframeDialog(props, ref) {
+  var dialogRef = React.useRef(null);
+  var hideDialogRef = React.useRef(true);
+  var _React$useState = React.useState({}),
+      state = _React$useState[0],
+      setState = _React$useState[1];
 
-    window.onWhistlePluginOptionModalReady = onWhistlePluginOptionModalReady;
-
-    return (
-      <Dialog ref="iframeDialog" wstyle="w-iframe-dialog" width={state.width || 'max(calc(100% - 240px), 720px)'}>
-        <div className="modal-header">
-          <h4>
-            <span className={className}>
-              {disabled ? <Icon data-name={name} name="ban-circle" /> : favicon}
-              {name || 'Untitled'}
-            </span>
-          </h4>
-          <CloseBtn />
-        </div>
-        <div className="modal-body w-fix-drag" style={{height: state.height || 'max(calc(100vh - 120px), 600px)'}}>
-        <iframe src={url} onLoad={dataCenter.handleIframeLoad} />
-        </div>
-      </Dialog>
-    );
+  function hide() {
+    dialogRef.current.hide();
+    hideDialogRef.current = true;
   }
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: function (plugin) {
+        hideDialogRef.current = false;
+        setState(plugin);
+        setTimeout(function () {
+          dialogRef.current.show();
+        }, 0);
+      },
+      hide: hide
+    };
+  }, []);
+
+  var disabled = state.disabled;
+  var name = state.name;
+  var url = state.url;
+  var favicon = state.favicon ? <img src={state.favicon} /> : null;
+  var className = 'w-plugins-tab inline-align-items' + (disabled ? ' w-plugin-tab-disabled' : '');
+
+  window.onWhistlePluginOptionModalReady = onWhistlePluginOptionModalReady;
+
+  return (
+    <Dialog ref={dialogRef} wstyle="w-iframe-dialog" width={state.width || 'max(calc(100% - 240px), 720px)'}>
+      <div className="modal-header">
+        <h4>
+          <span className={className}>
+            {disabled ? <Icon data-name={name} name="ban-circle" /> : favicon}
+            {name || 'Untitled'}
+          </span>
+        </h4>
+        <CloseBtn />
+      </div>
+      <div className="modal-body w-fix-drag" style={{height: state.height || 'max(calc(100vh - 120px), 600px)'}}>
+        <iframe src={url} onLoad={dataCenter.handleIframeLoad} />
+      </div>
+    </Dialog>
+  );
 });
 
 module.exports = IframeDialog;

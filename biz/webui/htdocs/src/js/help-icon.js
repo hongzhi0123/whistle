@@ -1,24 +1,22 @@
 var React = require('react');
 var util = require('./util');
 
-var HelpIcon = React.createClass({
-  shouldComponentUpdate: function (nextProps) {
-    var props = this.props;
-    return props.className !== nextProps.className || props.docsUrl !== nextProps.docsUrl
-    || props.onClick !== nextProps.onClick || props['data-name'] !== nextProps['data-name'];
-  },
-  onClick: function(e) {
-    var props = this.props;
+var HelpIcon = React.memo((props) => {
+  var onClick = (e) => {
     if (props.docsUrl) {
       return window.open(util.getDocUrl(props.docsUrl));
     }
-    props.onClick(e);
-  },
-  render: function() {
-    var className = this.props.className;
-    var name = this.props['data-name'];
-    return <a data-name={name} className={'glyphicon glyphicon-question-sign w-help-icon' + (className ? ' ' + className : '')} onClick={this.onClick} />;
-  }
+    props.onClick && props.onClick(e);
+  };
+
+  var className = props.className;
+  var name = props['data-name'];
+  return <a data-name={name} className={'bi bi-question-circle w-help-icon' + (className ? ' ' + className : '')} onClick={onClick} />;
+}, (prevProps, nextProps) => {
+  return prevProps.className === nextProps.className && 
+         prevProps.docsUrl === nextProps.docsUrl &&
+         prevProps.onClick === nextProps.onClick && 
+         prevProps['data-name'] === nextProps['data-name'];
 });
 
 module.exports = HelpIcon;

@@ -24,6 +24,7 @@ var OVERVIEW = [
   'Server Port',
   'Request Body',
   'Response Body',
+  '',
   'Content Encoding',
   'Start Date',
   'TTFB',
@@ -81,11 +82,6 @@ var CSS_MAP = {
     }
   }
 };
-/**
- * statusCode://, redirect://[statusCode:]url, [req, res]speed://,
- * [req, res]delay://, method://, [req, res][content]Type://自动lookup,
- * cache://xxxs[no], params://json|string(放在url)
- */
 var PROTOCOLS = require('./protocols').PROTOCOLS;
 var DEFAULT_OVERVIEW_MODAL = {};
 var DEFAULT_RULES_MODAL = {};
@@ -169,42 +165,41 @@ PROTOCOLS.forEach(function (name) {
   DEFAULT_RULES_MODAL[name] = '';
 });
 
-var Overview = React.createClass({
-  getInitialState: function () {
-    return {
-      showOnlyMatchRules: storage.get('showOnlyMatchRules') == 1
-    };
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  componentDidMount: function () {
-    var self = this;
-    var container = ReactDOM.findDOMNode(self.refs.container);
+var Overview = React.memo(function Overview(props) {
+  var _React$useState = React.useState(storage.get('showOnlyMatchRules') == 1),
+      showOnlyMatchRules = _React$useState[0],
+      setShowOnlyMatchRules = _React$useState[1];
+
+  var containerRef = React.useRef(null);
+
+  React.useEffect(function() {
+    var container = containerRef.current;
     events.on('overviewScrollTop', function () {
-      if (!util.getBool(self.props.hide)) {
+      if (!util.getBool(props.hide)) {
         container.scrollTop = 0;
       }
     });
-  },
-  showOnlyMatchRules: function (e) {
-    var showOnlyMatchRules = e.target.checked;
-    storage.set('showOnlyMatchRules', showOnlyMatchRules ? 1 : 0);
-    this.setState({
-      showOnlyMatchRules: showOnlyMatchRules
-    });
-  },
-  onHelp: function (e) {
+  }, [props.hide]);
+
+  function showOnlyMatchRulesHandler(e) {
+    var checked = e.target.checked;
+    storage.set('showOnlyMatchRules', checked ? 1 : 0);
+    setShowOnlyMatchRules(checked);
+  }
+
+  function onHelp(e) {
     var name = e.target.getAttribute('data-name');
     var helpUrl = getHelpUrl(name);
     if (!helpUrl) {
       return;
     }
     window.open(name === 'rule' ? helpUrl + 'rule/' : helpUrl);
-  },
-  updateCssMap: function () {
+  }
+
+  function updateCssMap(modal) {
     Object.keys(CSS_MAP).forEach(function (name) {
       CSS_MAP[name].style['--overview-width'] = 0;
     });
-    var modal = this.props.modal;
     if (!modal || !modal.url) {
       return;
     }
@@ -227,260 +222,258 @@ var Overview = React.createClass({
     reqStyle = CSS_MAP['Download'].style;
     reqStyle['--overview-left'] = (modal.responseTime - modal.startTime) * 100 / total + '%';
     reqStyle['--overview-width'] = (modal.endTime - modal.responseTime) * 100 / total + '%';
-  },
-  render: function () {
-    var overviewModal = DEFAULT_OVERVIEW_MODAL;
-    var rulesModal = DEFAULT_RULES_MODAL;
-    var modal = this.props.modal;
-    var showOnlyMatchRules = this.state.showOnlyMatchRules;
-    var realUrl, hasPluginRule;
+  }
 
-    if (modal) {
-      overviewModal = {};
-      var rawUrl = util.getRawUrl(modal);
-      OVERVIEW.forEach(function (name, i) {
-        var prop = OVERVIEW_PROPS[i];
-        if (prop) {
-          var value = util.getProperty(modal, prop);
-          if (value && prop === 'res.ip') {
-            value = util.getServerIp(modal);
-          } else if (!value && prop === 'clientId') {
-            value = util.getProperty(modal, 'req.headers.x-whistle-client-id');
-          }
-          var isFinalUrl = prop == 'realUrl';
-          if (value != null) {
-            if (prop == 'req.size' || prop == 'res.size') {
-              value = util.formatSize(value, value ? util.getProperty(modal, prop.substring(0, 4) + 'unzipSize') : -1);
-            } else if (isFinalUrl) {
-              if (value == modal.url) {
-                value = '';
-              } else if (modal.isHttps) {
-                value = 'tunnel://' + value;
-              }
-              realUrl = value;
-            } else if (modal.isHttps && prop === 'url') {
+  var overviewModal = DEFAULT_OVERVIEW_MODAL;
+  var rulesModal = DEFAULT_RULES_MODAL;
+  var modal = props.modal;
+  var realUrl, hasPluginRule;
+
+  if (modal) {
+    overviewModal = {};
+    var rawUrl = util.getRawUrl(modal);
+    OVERVIEW.forEach(function (name, i) {
+      var prop = OVERVIEW_PROPS[i];
+      if (prop) {
+        var value = util.getProperty(modal, prop);
+        if (value && prop === 'res.ip') {
+          value = util.getServerIp(modal);
+        } else if (!value && prop === 'clientId') {
+          value = util.getProperty(modal, 'req.headers.x-whistle-client-id');
+        }
+        var isFinalUrl = prop == 'realUrl';
+        if (value != null) {
+          if (prop == 'req.size' || prop == 'res.size') {
+            value = util.formatSize(value, value ? util.getProperty(modal, prop.substring(0, 4) + 'unzipSize') : -1);
+          } else if (isFinalUrl) {
+            if (value == modal.url) {
+              value = '';
+            } else if (modal.isHttps) {
               value = 'tunnel://' + value;
             }
-          } else if (prop == 'res.statusMessage') {
-            value = util.getStatusMessage(modal.res);
+            realUrl = value;
+          } else if (modal.isHttps && prop === 'url') {
+            value = 'tunnel://' + value;
           }
-          var loc = isFinalUrl && util.getProperty(modal, 'res.headers.location');
-          overviewModal[name] = value;
-          if (loc) {
-            var statusCode = util.getProperty(modal, 'res.statusCode');
-            if (loc && (statusCode == 301 || statusCode == 302  || statusCode == 303 ||
-              statusCode == 307 || statusCode == 308)) {
-              overviewModal['Redirect URL'] = loc;
-            }
+        } else if (prop == 'res.statusMessage') {
+          value = util.getStatusMessage(modal.res);
+        }
+        var loc = isFinalUrl && util.getProperty(modal, 'res.headers.location');
+        overviewModal[name] = value;
+        if (loc) {
+          var statusCode = util.getProperty(modal, 'res.statusCode');
+          if (loc && (statusCode == 301 || statusCode == 302  || statusCode == 303 ||
+            statusCode == 307 || statusCode == 308)) {
+            overviewModal['Redirect URL'] = loc;
           }
-        } else {
-          var lastIndex = OVERVIEW.length - 1;
-          var time;
-          switch (name) {
-          case OVERVIEW[lastIndex - 6]:
-            time = util.toLocaleString(new Date(modal.startTime));
-            break;
-          case OVERVIEW[lastIndex - 5]:
-            time = modal.ttfb >= 0 ? modal.ttfb + 'ms' : '';
-            break;
-          case OVERVIEW[lastIndex - 4]:
-            time = getTime(modal.dns);
-            break;
-          case OVERVIEW[lastIndex - 3]:
-            if (modal.requestTime) {
-              time = getTime(modal.request);
-              var protocol = modal.protocol;
-              if (
-                  typeof protocol === 'string' &&
-                  protocol.indexOf('>') !== -1
-                ) {
-                var diffTime = modal.httpsTime - modal.dnsTime;
-                if (diffTime > 0) {
-                  time +=
-                      ' - ' +
-                      diffTime +
-                      'ms(' +
-                      protocol +
-                      ') = ' +
-                      (modal.requestTime - modal.httpsTime) +
-                      'ms';
-                }
+        }
+      } else {
+        var lastIndex = OVERVIEW.length - 1;
+        var time;
+        switch (name) {
+        case OVERVIEW[lastIndex - 6]:
+          time = util.toLocaleString(new Date(modal.startTime));
+          break;
+        case OVERVIEW[lastIndex - 5]:
+          time = modal.ttfb >= 0 ? modal.ttfb + 'ms' : '';
+          break;
+        case OVERVIEW[lastIndex - 4]:
+          time = getTime(modal.dns);
+          break;
+        case OVERVIEW[lastIndex - 3]:
+          if (modal.requestTime) {
+            time = getTime(modal.request);
+            var protocol = modal.protocol;
+            if (
+              typeof protocol === 'string' &&
+                protocol.indexOf('>') !== -1
+            ) {
+              var diffTime = modal.httpsTime - modal.dnsTime;
+              if (diffTime > 0) {
+                time +=
+                    ' - ' +
+                    diffTime +
+                    'ms(' +
+                    protocol +
+                    ') = ' +
+                    (modal.requestTime - modal.httpsTime) +
+                    'ms';
               }
             }
-            break;
-          case OVERVIEW[lastIndex - 2]:
-            time = getTime(modal.response);
-            break;
-          case OVERVIEW[lastIndex - 1]:
-            time = getTime(modal.download);
-            break;
-          case OVERVIEW[lastIndex]:
-            time = getTime(modal.time);
-            if (modal.endTime) {
-              time = modal.endTime - modal.startTime + 'ms';
-            }
-            break;
           }
-          overviewModal[name] = time;
+          break;
+        case OVERVIEW[lastIndex - 2]:
+          time = getTime(modal.response);
+          break;
+        case OVERVIEW[lastIndex - 1]:
+          time = getTime(modal.download);
+          break;
+        case OVERVIEW[lastIndex]:
+          time = getTime(modal.time);
+          if (modal.endTime) {
+            time = modal.endTime - modal.startTime + 'ms';
+          }
+          break;
         }
-      });
-      var custom1 = columns.getColumn('custom1');
-      var custom2 = columns.getColumn('custom2');
-      if (modal.sniPlugin) {
-        overviewModal['SNI Plugin'] = modal.sniPlugin;
+        overviewModal[name] = time;
       }
-      if (custom1.selected) {
-        overviewModal[(dataCenter.custom1 || 'Custom1') + ' '] = modal.custom1;
-      }
+    });
+    var custom1 = columns.getColumn('custom1');
+    var custom2 = columns.getColumn('custom2');
+    if (modal.sniPlugin) {
+      overviewModal['SNI Plugin'] = modal.sniPlugin;
+    }
+    if (custom1.selected) {
+      overviewModal[(dataCenter.custom1 || 'Custom1') + ' '] = modal.custom1;
+    }
 
-      if (custom2.selected) {
-        overviewModal[(dataCenter.custom2 || 'Custom2') + '  '] = modal.custom2;
-      }
+    if (custom2.selected) {
+      overviewModal[(dataCenter.custom2 || 'Custom2') + '  '] = modal.custom2;
+    }
 
-      var rules = modal.rules;
-      var titleModal = {};
-      if (rules) {
-        rulesModal = {};
-        var atRule = rules.G;
-        var clientCert = rules.clientCert;
-        var atCtn;
-        var atTitle;
-        if (atRule) {
-          atCtn = [getAtRule(atRule)];
-          atTitle = [atRule.raw];
-        }
-        var pList = rules.P;
-        if (pList) {
-          pList.forEach(function (item) {
-            atCtn = atCtn || [];
-            atCtn.push(getVarRule(item));
-            atTitle = [item.raw];
-          });
-        }
-        if (clientCert) {
+    var rules = modal.rules;
+    var titleModal = {};
+    if (rules) {
+      rulesModal = {};
+      var atRule = rules.G;
+      var clientCert = rules.clientCert;
+      var atCtn;
+      var atTitle;
+      if (atRule) {
+        atCtn = [getAtRule(atRule)];
+        atTitle = [atRule.raw];
+      }
+      var pList = rules.P;
+      if (pList) {
+        pList.forEach(function (item) {
           atCtn = atCtn || [];
-          atTitle = atTitle || [];
-          atCtn.push(getAtRule(clientCert));
-          atTitle.push(clientCert.raw);
-        }
-        if (atCtn) {
-          rulesModal['@'] = atCtn.join('\n');
-          titleModal['@'] = atTitle.join('\n');
-        }
-        PROTOCOLS.forEach(function (name) {
-          if (ignoreProtocol(name)) {
-            return;
-          }
-          var key = name;
-          if (name === 'reqScript') {
-            key = 'rulesFile';
-          } else if (name === 'reqMerge') {
-            key = 'params';
-          } else if (name === 'tlsOptions') {
-            key = 'cipher';
-          } else if (name === 'pathReplace') {
-            key = 'urlReplace';
-          }
-          var rule = rules[key];
-          var pluginRule = name === 'plugin' && rules._pluginRule;
-          if (pluginRule) {
-            hasPluginRule = true;
-            var ruleList = [
-              pluginRule.rawPattern + ' ' + getMatcher(pluginRule) + getRawProps(pluginRule) + getPluginName(pluginRule)
-            ];
-            var titleList = [pluginRule.raw];
-            rule && Array.isArray(rule.list) &&
-              rule.list.forEach(function (item) {
-                ruleList.push(item.rawPattern + ' ' + getMatcher(item) + getRawProps(item) + getPluginName(item));
-                titleList.push(item.raw);
-              });
-            rulesModal[name] = ruleList.join('\n');
-            titleModal[name] = titleList.join('\n');
-          } else if (rule && Array.isArray(rule.list)) {
-            var prop = getInjectProps(rule);
-            rulesModal[name] = rule.list
-              .map(function (rule) {
-                return rule.rawPattern + ' ' + getMatcher(rule) + getRawProps(rule, true) + prop + getPluginName(rule);
-              })
-              .join('\n');
-            titleModal[name] = rule.list
-              .map(function (rule) {
-                return rule.raw;
-              })
-              .join('\n');
-          } else {
-            var ruleStr = getRuleStr(rule);
-            rulesModal[name] = ruleStr;
-            titleModal[name] = rule ? rule.raw : undefined;
-            if (name === 'host') {
-              var result = [];
-              if (ruleStr) {
-                result.push(ruleStr + (realUrl ? ' (URL: ' + realUrl + ')' : '') + getPluginName(rule));
-              }
-              if (rules.proxy && rules.proxy.host) {
-                result.push(
-                  getRuleStr(rules.proxy.host) + ' (URL: ' + getMatcher(rules.proxy) + ')' + getPluginName(rule)
-                );
-              }
-              rulesModal[name] = result.join('\n');
-            } else {
-              if (name === 'proxy') {
-                if (realUrl && ruleStr) {
-                  rulesModal[name] += ' (URL: ' + realUrl + ')';
-                }
-              }
-              if (rulesModal[name]) {
-                rulesModal[name] += getPluginName(rule);
-              }
-            }
-          }
+          atCtn.push(getVarRule(item));
+          atTitle = [item.raw];
         });
       }
-    }
-    this.updateCssMap();
-    return (
-      <div
-        ref="container"
-        className={
-          'fill v-box w-detail-ctn w-detail-overview' +
-          (util.getBool(this.props.hide) ? ' hide' : '')
+      if (clientCert) {
+        atCtn = atCtn || [];
+        atTitle = atTitle || [];
+        atCtn.push(getAtRule(clientCert));
+        atTitle.push(clientCert.raw);
+      }
+      if (atCtn) {
+        rulesModal['@'] = atCtn.join('\n');
+        titleModal['@'] = atTitle.join('\n');
+      }
+      PROTOCOLS.forEach(function (name) {
+        if (ignoreProtocol(name)) {
+          return;
         }
-      >
-        <Properties
-          modal={overviewModal}
-          rawName="Original URL"
-          rawValue={rawUrl}
-          showEnableBtn={modal && !modal.importedData}
-          cssMap={CSS_MAP}
-        />
-        <p
-          className="w-detail-overview-title"
-          style={{ background: showOnlyMatchRules ? 'var(--b-filtered)' : undefined }}
-        >
-          <HelpIcon docsUrl="rules/protocols.html" />
-          All Rules:
-          <label>
-            <input
-              checked={showOnlyMatchRules}
-              onChange={this.showOnlyMatchRules}
-              type="checkbox"
-            />
-            Only show matching rules
-          </label>
-        </p>
-        <Properties
-          onHelp={this.onHelp}
-          className={showOnlyMatchRules ? 'w-hide-no-value w-rules-overview' : 'w-rules-overview'}
-          onClickLocate={util.handleClickLocate}
-          modal={rulesModal}
-          title={titleModal}
-          enableCopyValue
-          name="Rules"
-          hasPluginRule={hasPluginRule}
-        />
-      </div>
-    );
+        var key = name;
+        if (name === 'reqScript') {
+          key = 'rulesFile';
+        } else if (name === 'reqMerge') {
+          key = 'params';
+        } else if (name === 'tlsOptions') {
+          key = 'cipher';
+        } else if (name === 'pathReplace') {
+          key = 'urlReplace';
+        }
+        var rule = rules[key];
+        var pluginRule = name === 'plugin' && rules._pluginRule;
+        if (pluginRule) {
+          hasPluginRule = true;
+          var ruleList = [
+            pluginRule.rawPattern + ' ' + getMatcher(pluginRule) + getRawProps(pluginRule) + getPluginName(pluginRule)
+          ];
+          var titleList = [pluginRule.raw];
+          rule && Array.isArray(rule.list) &&
+            rule.list.forEach(function (item) {
+              ruleList.push(item.rawPattern + ' ' + getMatcher(item) + getRawProps(item) + getPluginName(item));
+              titleList.push(item.raw);
+            });
+          rulesModal[name] = ruleList.join('\n');
+          titleModal[name] = titleList.join('\n');
+        } else if (rule && Array.isArray(rule.list)) {
+          var prop = getInjectProps(rule);
+          rulesModal[name] = rule.list
+            .map(function (rule) {
+              return rule.rawPattern + ' ' + getMatcher(rule) + getRawProps(rule, true) + prop + getPluginName(rule);
+            })
+            .join('\n');
+          titleModal[name] = rule.list
+            .map(function (rule) {
+              return rule.raw;
+            })
+            .join('\n');
+        } else {
+          var ruleStr = getRuleStr(rule);
+          rulesModal[name] = ruleStr;
+          titleModal[name] = rule ? rule.raw : undefined;
+          if (name === 'host') {
+            var result = [];
+            if (ruleStr) {
+              result.push(ruleStr + (realUrl ? ' (URL: ' + realUrl + ')' : '') + getPluginName(rule));
+            }
+            if (rules.proxy && rules.proxy.host) {
+              result.push(
+                getRuleStr(rules.proxy.host) + ' (URL: ' + getMatcher(rules.proxy) + ')' + getPluginName(rule)
+              );
+            }
+            rulesModal[name] = result.join('\n');
+          } else {
+            if (name === 'proxy') {
+              if (realUrl && ruleStr) {
+                rulesModal[name] += ' (URL: ' + realUrl + ')';
+              }
+            }
+            if (rulesModal[name]) {
+              rulesModal[name] += getPluginName(rule);
+            }
+          }
+        }
+      });
+    }
   }
+  updateCssMap(modal);
+  return (
+    <div
+      ref={containerRef}
+      className={
+        'fill v-box w-detail-ctn w-detail-overview' +
+        (util.getBool(props.hide) ? ' hide' : '')
+      }
+    >
+      <Properties
+        modal={overviewModal}
+        rawName="Original URL"
+        rawValue={rawUrl}
+        showEnableBtn={modal && !modal.importedData}
+        cssMap={CSS_MAP}
+      />
+      <p
+        className="w-detail-overview-title"
+        style={{ background: showOnlyMatchRules ? 'var(--b-filtered)' : undefined }}
+      >
+        <HelpIcon docsUrl="rules/protocols.html" />
+        All Rules:
+        <label>
+          <input
+            checked={showOnlyMatchRules}
+            onChange={showOnlyMatchRulesHandler}
+            type="checkbox"
+          />
+          Only show matching rules
+        </label>
+      </p>
+      <Properties
+        onHelp={onHelp}
+        className={showOnlyMatchRules ? 'w-hide-no-value w-rules-overview' : 'w-rules-overview'}
+        onClickLocate={util.handleClickLocate}
+        modal={rulesModal}
+        title={titleModal}
+        enableCopyValue
+        name="Rules"
+        hasPluginRule={hasPluginRule}
+      />
+    </div>
+  );
 });
 
 module.exports = Overview;

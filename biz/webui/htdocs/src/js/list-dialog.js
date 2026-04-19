@@ -1,6 +1,5 @@
 require('../css/list-dialog.css');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var util = require('./util');
 var Dialog = require('./dialog');
 var Tabs = require('./tabs');
@@ -12,61 +11,77 @@ var ShareViaURLBtn = require('./share-via-url-btn');
 var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
 
-var findDOMNode = ReactDOM.findDOMNode;
 var TEMP_LINK_RE_G = /(?:^|\s)(?:[\w-]+:\/\/)?temp\/([\da-z]{64})(?:\.[\w-]+)?(?:$|\s)/mg;
 
-var ListDialog = React.createClass({
-  getInitialState: function () {
-    return {
-      checkedItems: {},
-      checkedRuleList: [],
-      ruleListLen: 0,
-      filename: '',
-      tabs: [
-        {
-          icon: 'file',
-          name: 'Rules Files',
-          active: true
-        },
-        {
-          icon: 'list',
-          name: 'Rules Items'
-        }
-      ]
-    };
-  },
-  shouldComponentUpdate: function () {
-    return this.refs.dialog.isVisible();
-  },
-  onChange: function (e) {
+var ListDialog = React.memo(function ListDialog({ list, name, tips, onConfirm, modal, title, isRules }) {
+  var _ = React.useState({
+    checkedItems: {},
+    checkedRuleList: [],
+    ruleListLen: 0,
+    filename: '',
+    rulesModal: null,
+    tabs: [
+      {
+        icon: 'file',
+        name: 'Rules Files',
+        active: true
+      },
+      {
+        icon: 'list',
+        name: 'Rules Items'
+      }
+    ]
+  });
+  var state = _[0];
+  var setState = _[1];
+
+  var dialogRef = React.useRef(null);
+  var filenameRef = React.useRef(null);
+  var exportDataRef = React.useRef(null);
+  var exportNameRef = React.useRef(null);
+  var dataRef = React.useRef(null);
+
+  var isVisible = function() {
+    return dialogRef.current && dialogRef.current.isVisible();
+  };
+
+  var onChange = function(e) {
     var target = e.target;
-    var name = target.parentNode.title;
-    var checkedItems = this.state.checkedItems;
-    if (target.checked) {
-      checkedItems[name] = 1;
-    } else {
-      delete checkedItems[name];
-    }
-    this.setState({ checkedItems: checkedItems });
-  },
-  donwload: function(data) {
-    var input = findDOMNode(this.refs.filename);
-    var form = findDOMNode(this.refs.exportData);
-    findDOMNode(this.refs.exportName).value = input.value.trim();
-    findDOMNode(this.refs.data).value = JSON.stringify(data);
+    var targetName = target.parentNode.title;
+    setState(function(prev) {
+      var checkedItems = prev.checkedItems;
+      if (target.checked) {
+        checkedItems[targetName] = 1;
+      } else {
+        delete checkedItems[targetName];
+      }
+      return { checkedItems: checkedItems, checkedRuleList: prev.checkedRuleList, ruleListLen: prev.ruleListLen, filename: prev.filename, rulesModal: prev.rulesModal, tabs: prev.tabs };
+    });
+  };
+
+  var download = function(data) {
+    var input = filenameRef.current;
+    var form = exportDataRef.current;
+    exportNameRef.current.value = input.value.trim();
+    dataRef.current.value = JSON.stringify(data);
     form.submit();
     input.value = '';
-  },
-  filterFilename: function (e) {
-    this.setState({ filename: util.formatFilename(e.target.value) });
-  },
-  getInputValue: function () {
-    return util.formatFilename(findDOMNode(this.refs.filename).value.trim());
-  },
-  getRuleList: function (cb) {
-    var rulesModal = this.state.rulesModal;
+  };
+
+  var filterFilename = function(e) {
+    setState(function(prev) {
+      return { checkedItems: prev.checkedItems, checkedRuleList: prev.checkedRuleList, ruleListLen: prev.ruleListLen, filename: util.formatFilename(e.target.value), rulesModal: prev.rulesModal, tabs: prev.tabs };
+    });
+  };
+
+  var getInputValue = function() {
+    return util.formatFilename(filenameRef.current.value.trim());
+  };
+
+  var getRuleList = function(cb) {
+    var rulesModal = state.rulesModal;
     var allValues = {};
-    var checkedList = this.state.checkedRuleList;
+    var checkedList = state.checkedRuleList;
     var allList = [];
     rulesModal.list.forEach(function(item, i) {
       if (i && item.checked) {
@@ -101,7 +116,7 @@ var ListDialog = React.createClass({
       rules += '\n\n' + values;
     }
     var newVals;
-    var filename = this.getInputValue() || 'mock_' + util.formatDate() + '.txt';
+    var filename = getInputValue() || 'mock_' + util.formatDate() + '.txt';
     var execCb = function() {
       cb([rules, newVals || {}], filename);
     };
@@ -120,248 +135,255 @@ var ListDialog = React.createClass({
     } else {
       execCb();
     }
-  },
-  exportRuleList: function () {
-    this.getRuleList(function (data, filename) {
+  };
+
+  var exportRuleList = function() {
+    getRuleList(function (data, filename) {
       util.download(data, filename);
     });
-  },
-  isRuleList: function () {
-    return this.state.tabs[1].active;
-  },
-  onConfirm: function (e) {
+  };
+
+  var isRuleList = function() {
+    return state.tabs[1].active;
+  };
+
+  var onConfirmHandler = function(e) {
     if (e.target.disabled) {
       return;
     }
-    this.refs.dialog.hide();
-    if (this.isRuleList()) {
-      return this.exportRuleList();
+    dialogRef.current.hide();
+    if (isRuleList()) {
+      return exportRuleList();
     }
-    var items = this.state.checkedItems;
-    this.donwload(items);
-  },
-  getExportData: function(cb) {
-    if (this.isRuleList()) {
-      return this.getRuleList(cb);
+    var items = state.checkedItems;
+    download(items);
+  };
+
+  var getExportData = function(cb) {
+    if (isRuleList()) {
+      return getRuleList(cb);
     }
-    cb(this.state.checkedItems);
-  },
-  getAllItems: function () {
-    var list = this.props.list || [];
+    cb(state.checkedItems);
+  };
+
+  var getAllItems = function() {
     var result = {};
     list.forEach(function (name) {
       result[name] = 1;
     });
     return result;
-  },
-  show: function (selectedList) {
-    var self = this;
-    var props = self.props;
-    var list = props.list || [];
-    var rulesModal = self.getRulesModal();
+  };
 
-    self.refs.dialog.show();
+  var getRulesModal = function() {
+    return name === 'rules' && modal;
+  };
+
+  var show = function(selectedList) {
+    var rulesModal = getRulesModal();
+    dialogRef.current.show();
     if (selectedList) {
       if (selectedList && typeof selectedList === 'string') {
         selectedList = [selectedList];
       }
       var checkedItems = {};
       if (Array.isArray(selectedList)) {
-        selectedList.forEach(function(name) {
-          if (list.indexOf(name) !== -1) {
-            checkedItems[name] = 1;
+        selectedList.forEach(function(selectedName) {
+          if (list.indexOf(selectedName) !== -1) {
+            checkedItems[selectedName] = 1;
           }
         });
       }
-      self.setState({ checkedItems: checkedItems });
+      setState(function(prev) {
+        return { checkedItems: checkedItems, checkedRuleList: prev.checkedRuleList, ruleListLen: prev.ruleListLen, filename: prev.filename, rulesModal: prev.rulesModal, tabs: prev.tabs };
+      });
     }
-    !this.props.onConfirm && setTimeout(function () {
-      var input = findDOMNode(self.refs.filename);
-      input.focus();
-      input.select();
-    }, 500);
+    if (!onConfirm) {
+      setTimeout(function () {
+        filenameRef.current.focus();
+        filenameRef.current.select();
+      }, 500);
+    }
 
     if (rulesModal) {
       var ruleListLen = 0;
       var map = {};
-      var modal = self.state.rulesModal;
-      list = rulesModal.list.map(function(name) {
+      var modalData = state.rulesModal;
+      var parsedList = rulesModal.list.map(function(name) {
         var item = rulesModal.get(name);
         var data = parseRules(item.value) || { rules: [], values: {}, rawValues: {} };
-        var oldData = modal && modal.map[name];
+        var oldData = modalData && modalData.map[name];
         data.name = name;
         data.checked = oldData && oldData.checked;
         map[name] = data;
         ruleListLen += data.rules.length;
         return data;
       });
-      this.setState({
-        rulesModal: {
-          list: list,
-          map: map
-        },
-        ruleListLen: ruleListLen
+      setState(function(prev) {
+        return { checkedItems: prev.checkedItems, checkedRuleList: prev.checkedRuleList, ruleListLen: ruleListLen, filename: prev.filename, rulesModal: { list: parsedList, map: map }, tabs: prev.tabs };
       });
     }
-  },
-  hide: function() {
-    this.refs.dialog.hide();
-  },
-  preventDefault: function (e) {
+  };
+
+  var hide = function() {
+    dialogRef.current.hide();
+  };
+
+  var preventDefault = function(e) {
     e.preventDefault();
-  },
-  onTabChange: function (tab) {
-    var self = this;
-    var tabs = self.state.tabs;
-    tabs.forEach(function (t) {
-      t.active = false;
+  };
+
+  var onTabChange = function(tab) {
+    setState(function(prev) {
+      var tabs = prev.tabs.map(function(t) {
+        t.active = false;
+        return t;
+      });
+      tab.active = true;
+      return { checkedItems: prev.checkedItems, checkedRuleList: prev.checkedRuleList, ruleListLen: prev.ruleListLen, filename: prev.filename, rulesModal: prev.rulesModal, tabs: tabs };
     });
-    tab.active = true;
-    self.setState({ tabs: tabs });
-  },
-  getRulesModal: function() {
-    var props = this.props;
-    return props.name === 'rules' && props.modal;
-  },
-  onCheckedRuleChange: function (list) {
-    this.setState({checkedRuleList: list});
-  },
-  checkAll: function (e) {
-    var list = this.props.list;
+  };
+
+  var onCheckedRuleChange = function(checkedList) {
+    setState(function(prev) {
+      return { checkedItems: prev.checkedItems, checkedRuleList: checkedList, ruleListLen: prev.ruleListLen, filename: prev.filename, rulesModal: prev.rulesModal, tabs: prev.tabs };
+    });
+  };
+
+  var checkAll = function(e) {
     if (!list || !list.length) {
       return;
     }
     var checkedItems = {};
     if (e.target.checked) {
-      list.forEach(function (name) {
-        checkedItems[name] = 1;
+      list.forEach(function (listName) {
+        checkedItems[listName] = 1;
       });
     }
-    this.setState({ checkedItems: checkedItems });
-  },
-  checkItem: function(e, item) {
-    item.checked = e.target.checked;
-    this.setState({});
-  },
-  onShare: function(err) {
-    if (!err) {
-      this.refs.dialog.hide();
-      findDOMNode(this.refs.filename).value = '';
-    }
-  },
-  render: function () {
-    var self = this;
-    var state = self.state;
-    var props = self.props;
-    var tabs = state.tabs;
-    var ruleListLen = state.ruleListLen;
-    var rulesModal = state.rulesModal;
-    var list = props.list || [];
-    var listLen = list.length;
-    var checkedItems = state.checkedItems;
-    var checkedNames = Object.keys(checkedItems);
-    var selectedCount = rulesModal && tabs[1].active ? state.checkedRuleList.length : checkedNames.length;
-    var pageName = props.name;
-    var tips = selectedCount ? props.tips : null;
-    var onConfirm = props.onConfirm;
-    var isRules = props.isRules;
-    var checkedAll = listLen && list.every(function (name) {
-      return checkedNames.indexOf(name) !== -1;
+    setState(function(prev) {
+      return { checkedItems: checkedItems, checkedRuleList: prev.checkedRuleList, ruleListLen: prev.ruleListLen, filename: prev.filename, rulesModal: prev.rulesModal, tabs: prev.tabs };
     });
+  };
 
-    return (
-      <Dialog ref="dialog" wclassName="w-list-dialog">
-        { props.title ? <div className="modal-header">
-                <h4>{props.title}</h4>
-                <CloseBtn />
-              </div> : null }
-        <div className="modal-body">
-          {props.title ? null : <CloseBtn />}
-          {rulesModal ? <Tabs tabs={tabs} onChange={self.onTabChange} /> : null}
-          <div className={tabs[0].active ? '' : ' hide'} style={{marginTop: 10}}>
-            <div className="w-list-wrapper">
-              {list.map(function (name, i) {
-                if (!i && isRules) {
-                  return;
-                }
-                return (
-                  <label title={name} key={name}>
-                    <input
-                      onChange={self.onChange}
-                      type="checkbox"
-                      checked={!!checkedItems[name]}
-                    />
-                    {util.isGroup(name) ? <Icon name="triangle-right" className="w-list-group-icon" /> : null}
-                    {name}
-                  </label>
-                );
-              })}
-            </div>
-            {tips ? <h5 className="w-list-tips-title">{tips}</h5> : null}
-          </div>
-          {rulesModal ? <RuleList modal={rulesModal} hide={!tabs[1].active} onChange={self.onCheckedRuleChange} /> : null}
-          {tips ? <div className="w-list-tips">
-              {
-                checkedNames.map(function(name) {
-                  return (
-                    <span key={name}>
-                      {util.isGroup(name) ? <Icon name="triangle-right" className="w-list-group-icon" /> : null}
-                      {name}
-                    </span>
-                  );
-                })
+  var checkItem = function(e, item) {
+    item.checked = e.target.checked;
+    setState(function(prev) {
+      return prev;
+    });
+  };
+
+  var onShare = function(err) {
+    if (!err) {
+      dialogRef.current.hide();
+      filenameRef.current.value = '';
+    }
+  };
+
+  var tabs = state.tabs;
+  var ruleListLen = state.ruleListLen;
+  var rulesModal = state.rulesModal;
+  var listData = list || [];
+  var listLen = listData.length;
+  var checkedItems = state.checkedItems;
+  var checkedNames = Object.keys(checkedItems);
+  var selectedCount = rulesModal && tabs[1].active ? state.checkedRuleList.length : checkedNames.length;
+  var pageName = name;
+  var tipsText = selectedCount ? tips : null;
+  var checkedAll = listLen && listData.every(function (n) {
+    return checkedNames.indexOf(n) !== -1;
+  });
+
+  return (
+    <Dialog ref={dialogRef} wclassName="w-list-dialog">
+      { title ? <div className="modal-header">
+        <h4>{title}</h4>
+        <CloseBtn />
+      </div> : null }
+      <div className="modal-body">
+        {title ? null : <CloseBtn />}
+        {rulesModal ? <Tabs tabs={tabs} onChange={onTabChange} /> : null}
+        <div className={tabs[0].active ? '' : ' hide'} style={{marginTop: 10}}>
+          <div className="w-list-wrapper">
+            {listData.map(function (listName, i) {
+              if (!i && isRules) {
+                return;
               }
-            </div> : (onConfirm && !rulesModal ? null : <p style={{marginTop: 10, whiteSpace: 'nowrap'}}>
-                Filename:
-                <input
-                  ref="filename"
-                  value={state.filename}
-                  onChange={self.filterFilename}
-                  style={{ width: 812, display: 'inline-block', marginLeft: 5 }}
-                  className="form-control"
-                  placeholder="Enter filename (optional)"
-                />
-              </p>)}
+              return (
+                <label title={listName} key={listName}>
+                  <input
+                    onChange={onChange}
+                    type="checkbox"
+                    checked={!!checkedItems[listName]}
+                  />
+                  {util.isGroup(listName) ? <Icon name="triangle-right" className="w-list-group-icon" /> : null}
+                  {listName}
+                </label>
+              );
+            })}
+          </div>
+          {tipsText ? <h5 className="w-list-tips-title">{tipsText}</h5> : null}
         </div>
-        <div className="modal-footer">
+        {rulesModal ? <RuleList modal={rulesModal} hide={!tabs[1].active} onChange={onCheckedRuleChange} /> : null}
+        {tipsText ? <div className="w-list-tips">
+          {
+            checkedNames.map(function(checkedName) {
+              return (
+                <span key={checkedName}>
+                  {util.isGroup(checkedName) ? <Icon name="triangle-right" className="w-list-group-icon" /> : null}
+                  {checkedName}
+                </span>
+              );
+            })
+          }
+        </div> : (onConfirm && !rulesModal ? null : <p style={{marginTop: 10, whiteSpace: 'nowrap'}}>
+              Filename:
+          <input
+            ref={filenameRef}
+            value={state.filename}
+            onChange={filterFilename}
+            style={{ width: 812, display: 'inline-block', marginLeft: 5 }}
+            className="form-control"
+            placeholder="Enter filename (optional)"
+          />
+        </p>)}
+      </div>
+      <div className="modal-footer">
         {onConfirm ? null : <label className={'w-kv-check-all' + (tabs[1].active ? ' hide' : '')}>
-          <input type="checkbox" checked={checkedAll} onChange={this.checkAll} disabled={!listLen} />
-          Select all
+          <input type="checkbox" checked={checkedAll} onChange={checkAll} disabled={!listLen} />
+        Select all
         </label>}
-          <button
-            type="button"
-            className="btn btn-default"
-            data-dismiss="modal"
-          >
-            Cancel
-          </button>
-          {onConfirm ? null : <ShareViaURLBtn getFilename={this.getInputValue} disabled={!selectedCount}
-            type={this.isRuleList() ? 'mock' : props.name}
-            getData={this.getExportData} onComplete={this.onShare} />}
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!selectedCount}
-            onMouseDown={this.preventDefault}
-            onClick={onConfirm ? function() {
-              onConfirm(checkedNames);
-            } : this.onConfirm}
-          >
-            {onConfirm ? 'Confirm' : 'Export' + ' (' + selectedCount + ' / ' + (tabs[1].active ?  ruleListLen : listLen) + ')'}
-          </button>
-        </div>
-        <form
-          action={'cgi-bin/' + pageName + '/export'}
-          ref="exportData"
-          style={{ display: 'none' }}
-          target="downloadTargetFrame"
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-bs-dismiss="modal"
         >
-          <input ref="exportName" type="hidden" name="filename" />
-          <input ref="data" type="hidden" name={pageName} />
-        </form>
-      </Dialog>
-    );
-  }
+          Cancel
+        </button>
+        {onConfirm ? null : <ShareViaURLBtn getFilename={getInputValue} disabled={!selectedCount}
+          type={isRuleList() ? 'mock' : name}
+          getData={getExportData} onComplete={onShare} />}
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!selectedCount}
+          onMouseDown={preventDefault}
+          onClick={onConfirm ? function() {
+            onConfirm(checkedNames);
+          } : onConfirmHandler}
+        >
+          {onConfirm ? 'Confirm' : 'Export' + ' (' + selectedCount + ' / ' + (tabs[1].active ?  ruleListLen : listLen) + ')'}
+        </button>
+      </div>
+      <form
+        action={'cgi-bin/' + pageName + '/export'}
+        ref={exportDataRef}
+        style={{ display: 'none' }}
+        target="downloadTargetFrame"
+      >
+        <input ref={exportNameRef} type="hidden" name="filename" />
+        <input ref={dataRef} type="hidden" name={pageName} />
+      </form>
+    </Dialog>
+  );
 });
 
 module.exports = ListDialog;

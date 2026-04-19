@@ -1,23 +1,21 @@
 var React = require('react');
 var Icon = require('./icon');
 
-var FbBtn = React.createClass({
-  onForward: function() {
-    var props = this.props;
+function FbBtn(props) {
+  const onForward = () => {
     if (!props.disabledForward && props.onForward) {
       props.onForward();
     }
-  },
-  onBack: function() {
-    var props = this.props;
+  };
+
+  const onBack = () => {
     if (!props.disabledBack && props.onBack) {
       props.onBack();
     }
-  },
-  render: function() {
-    var props = this.props;
-    var disabledForward = props.disabledForward;
-    var disabledBack = props.disabledBack;
+  };
+
+  var disabledForward = props.disabledForward;
+  var disabledBack = props.disabledBack;
 
     return (
       <div className="w-json-bar">
@@ -25,17 +23,16 @@ var FbBtn = React.createClass({
           name="menu-left"
           className={disabledBack ? 'w-disabled' : ''}
           title={disabledBack ? '' : 'Back'}
-          onClick={this.onBack}
+          onClick={onBack}
         />
         <Icon
           name="menu-right"
           className={disabledForward ? 'w-disabled' : ''}
           title={disabledForward ? '' : 'Forward'}
-          onClick={this.onForward}
+          onClick={onForward}
         />
       </div>
     );
   }
-});
 
 module.exports = FbBtn;

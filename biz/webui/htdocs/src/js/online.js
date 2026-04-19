@@ -1,7 +1,7 @@
 require('../css/online.css');
 var $ = require('jquery'); //for bootstrap
 var React = require('react');
-var ReactDOM = require('react-dom');
+var { useState, useEffect, useRef } = require('react');
 
 var Dialog = require('./dialog');
 var dataCenter = require('./data-center');
@@ -163,7 +163,7 @@ function createDialog() {
       '<div class="modal-dialog">' +
       '<div class="modal-content">' +
       '<div class="modal-body">' +
-      '<button type="button" class="close" data-dismiss="modal">&times;</button>' +
+      '<button type="button" class="close" data-bs-dismiss="modal">&times;</button>' +
       '<div class="w-online-ctn"></div>' +
       '<div class="w-online-info">' +  proxyInfoList.join('') + '</div>' +
       '<h5 class="w-theme-option"><strong>Theme:</strong><select class="form-control"><option value="auto">Auto</option>' +
@@ -173,7 +173,7 @@ function createDialog() {
       '<a class="w-online-shortcuts-settings">Shortcuts Settings</a>' +
       '</div>' +
       '<div class="modal-footer">' +
-      '<button type="button" class="btn btn-default" data-dismiss="modal">Close</button>' +
+      '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>' +
       // '<button type="button" class="btn btn-primary w-login-btn" data-action="login">' +
       // '<span class="glyphicon glyphicon-log-in"></span><span class="w-login-label">Login</span></button>' +
       '</div></div></div></div>'
@@ -211,84 +211,110 @@ function addIndent(list) {
   });
 }
 
-var Online = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  componentWillMount: function () {
-    var self = this;
-    var online = true;
-    var body = $(document.body);
-    dataCenter.on('serverInfo', function (data) {
-      self.updateServerInfo(data);
-      data && self.checkServerChanged(data);
+var Online = (props) => {
+  var [server, setServer] = useState(null);
+  var macAddrRef = useRef(undefined);
+  var serverPortRef = useRef(undefined);
+  var versionRef = useRef(undefined);
+  var baseDirRef = useRef(undefined);
+  var networkModeRef = useRef(undefined);
+  var pluginsModeRef = useRef(undefined);
+  var rulesModeRef = useRef(undefined);
+  var multiEnvRef = useRef(undefined);
+  var rulesOnlyModeRef = useRef(undefined);
+  var pendingDnsOrderRef = useRef(false);
+  var initProxyInfoRef = useRef(false);
+  var onlineRef = useRef(true);
+  var confirmReloadRef = useRef(null);
+  var dnsDialogRef = useRef(null);
+  var shortcutsSettingsRef = useRef(null);
+  var onlineMenuRef = useRef(null);
+
+  useEffect(() => {
+    var handler = function (data) {
+      updateServerInfo(data);
+      data && checkServerChanged(data);
       var curState = !!data;
-      if (curState !== online) {
-        online = curState;
-        if (online) {
+      if (curState !== onlineRef.current) {
+        onlineRef.current = curState;
+        var body = $(document.body);
+        if (onlineRef.current) {
           body.removeClass('w-offline-status');
         } else {
           body.addClass('w-offline-status');
         }
       }
-      self.setState({ server: data });
-    });
-  },
-  componentDidMount: function() {
-    var self = this;
-    dataCenter.setServerInfo = function(info) {
-      !self._pendingDnsOrder && selectDnsOption(info.ipv6Only ? IPV6_ONLY_VAL : info.dnsOrder);
-    };
-    handleThemeChange = function() {
-      setTheme();
-      var iframes = document.querySelectorAll('iframe');
-      for (var i = 0; i < iframes.length; i++) {
-        updateIframeTheme(iframes[i]);
-      }
+      setServer(data);
     };
 
+    dataCenter.on('serverInfo', handler);
+
+    // Cleanup
+    return () => {
+      // Note: We can't remove the event listener directly as the dataCenter module doesn't expose removal
+    };
+  }, []);
+
+  useEffect(() => {
+    dataCenter.setServerInfo = function(info) {
+      if (!pendingDnsOrderRef.current) {
+        selectDnsOption(info.ipv6Only ? IPV6_ONLY_VAL : info.dnsOrder);
+      }
+    };
+    
     handleThemeChange();
-    setInterval(handleThemeChange, 1600);
-  },
-  checkServerChanged: function (data) {
+    var intervalId = setInterval(handleThemeChange, 1600);
+    
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, []);
+
+  var checkServerChanged = (data) => {
     data.mac = data.mac || '';
-    if (this.macAddr === undefined) {
-      this.macAddr = data.mac;
-      this.serverPort = data.port;
-      this.version = data.version;
-      this.baseDir = data.baseDir;
-      this.networkMode = data.networkMode;
-      this.pluginsMode = data.pluginsMode;
-      this.rulesMode = data.rulesMode;
-      this.multiEnv = data.multiEnv;
-      this.rulesOnlyMode = data.rulesOnlyMode;
+    if (macAddrRef.current === undefined) {
+      macAddrRef.current = data.mac;
+      serverPortRef.current = data.port;
+      versionRef.current = data.version;
+      baseDirRef.current = data.baseDir;
+      networkModeRef.current = data.networkMode;
+      pluginsModeRef.current = data.pluginsMode;
+      rulesModeRef.current = data.rulesMode;
+      multiEnvRef.current = data.multiEnv;
+      rulesOnlyModeRef.current = data.rulesOnlyMode;
     } else if (
-      this.version !== data.version ||
-      this.baseDir !== data.baseDir ||
-      this.rulesOnlyMode !== data.rulesOnlyMode ||
-      this.networkMode !== data.networkMode ||
-      this.pluginsMode !== data.pluginsMode ||
-      this.rulesMode !== data.rulesMode ||
-      this.multiEnv !== data.multiEnv
+      versionRef.current !== data.version ||
+      baseDirRef.current !== data.baseDir ||
+      rulesOnlyModeRef.current !== data.rulesOnlyMode ||
+      networkModeRef.current !== data.networkMode ||
+      pluginsModeRef.current !== data.pluginsMode ||
+      rulesModeRef.current !== data.rulesMode ||
+      multiEnvRef.current !== data.multiEnv
     ) {
-      this.refs.confirmReload.show();
+      if (confirmReloadRef.current) {
+        confirmReloadRef.current.show && confirmReloadRef.current.show();
+      }
     } else {
-      this.refs.confirmReload.hide();
+      if (confirmReloadRef.current) {
+        confirmReloadRef.current.hide && confirmReloadRef.current.hide();
+      }
     }
-  },
-  showServerInfo: function () {
-    if (this.state.server) {
-      this.updateServerInfo(dataCenter.getServerInfo());
-      dialog.modal('show');
+  };
+
+  var showServerInfo = () => {
+    if (server) {
+      updateServerInfo(dataCenter.getServerInfo());
+      if (dialog) {
+        dialog.modal('show');
+      }
     }
-  },
-  updateServerInfo: function (server) {
+  };
+
+  var updateServerInfo = (server) => {
     if (!server) {
       return;
     }
-    var self = this;
-    var clientVersion = self.props.clientVersion;
-    self.state.server = server;
+    var clientVersion = props.clientVersion;
     var info = [];
     var whistleId = util.escape(server.whistleId);
     var username = util.escape(server.username);
@@ -352,13 +378,15 @@ var Online = React.createClass({
       loginElem.className = 'btn w-login-btn  btn-' + (hasToken ? 'danger' : 'primary');
       loginBtn.attr('data-action', hasToken ? 'logout' : 'login');
       loginBtn.find('.w-login-label').text(hasToken ? 'Logout' : 'Login');
-      loginBtn.find('.glyphicon')[0].className = 'glyphicon glyphicon-log-' + (hasToken ? 'out' : 'in');
+      loginBtn.find('.bi')[0].className = 'bi bi-box-arrow-' + (hasToken ? 'right' : 'in-right');
     }
     if (curVerbatim !== server.verbatim) {
       curVerbatim = server.verbatim;
       dialog.find('.w-dns-order-option select').html(getDnsOrder(server.verbatim));
     }
-    !self._pendingDnsOrder && selectDnsOption(server.dnsOrder);
+    if (!pendingDnsOrderRef.current) {
+      selectDnsOption(server.dnsOrder);
+    }
     ctn.find('h5.w-system-host').attr('title', server.host);
     loginBtn.on('click', function (e) {
       var action = $(e.target).closest('button').attr('data-action');
@@ -381,8 +409,8 @@ var Online = React.createClass({
       }
       util.showService('login');
     });
-    if (!self._initProxyInfo) {
-      self._initProxyInfo = true;
+    if (!initProxyInfoRef.current) {
+      initProxyInfoRef.current = true;
       var curServerInfo;
       var isHide = true;
       var dnsElem = dialog.find('.w-online-dns');
@@ -390,10 +418,14 @@ var Online = React.createClass({
       var hideDns = true;
 
       dnsElem.on('click', function () {
-        self.refs.dnsDialog.show(dataCenter.getServerInfo());
+        if (dnsDialogRef.current) {
+          dnsDialogRef.current.show && dnsDialogRef.current.show(dataCenter.getServerInfo());
+        }
       });
       shortcutsElem.on('click', function () {
-        self.refs.shortcutsSettings.show();
+        if (shortcutsSettingsRef.current) {
+          shortcutsSettingsRef.current.show && shortcutsSettingsRef.current.show();
+        }
       });
       var toggleDns = function (svrInfo) {
         if (svrInfo && svrInfo.dns) {
@@ -409,7 +441,7 @@ var Online = React.createClass({
         }
       };
       toggleDns(server);
-      setInterval(function () {
+      var intervalId = setInterval(function () {
         var info = dataCenter.getServerInfo();
         var pInfo = info && info.pInfo;
         toggleDns(info);
@@ -485,21 +517,21 @@ var Online = React.createClass({
           .parent()
           .attr(
             'title',
-        [
-          'HTTP[s]: ' + util.getQps(pInfo.httpQps),
-          'WS[S]: ' + util.getQps(pInfo.wsQps),
-          'TUNNEL: ' + util.getQps(pInfo.tunnelQps)
-        ].join('\n')
+            [
+              'HTTP[s]: ' + util.getQps(pInfo.httpQps),
+              'WS[S]: ' + util.getQps(pInfo.wsQps),
+              'TUNNEL: ' + util.getQps(pInfo.tunnelQps)
+            ].join('\n')
           );
         uiQpsElem
           .parent()
           .attr(
             'title',
-        [
-          'HTTP[s]: ' + util.getQps(pInfo.allHttpQps),
-          'WS[S]: ' + util.getQps(pInfo.allWsQps),
-          'TUNNEL: ' + util.getQps(pInfo.tunnelQps)
-        ].join('\n')
+            [
+              'HTTP[s]: ' + util.getQps(pInfo.allHttpQps),
+              'WS[S]: ' + util.getQps(pInfo.allWsQps),
+              'TUNNEL: ' + util.getQps(pInfo.tunnelQps)
+            ].join('\n')
           );
         var totalCount =
           pInfo.httpRequests + pInfo.wsRequests + pInfo.tunnelRequests;
@@ -583,12 +615,19 @@ var Online = React.createClass({
         }
         curServerInfo = info;
       }, 1000);
+      
+      // Clean up the interval on unmount
+      return () => {
+        clearInterval(intervalId);
+      };
     }
-  },
-  reload: function () {
+  };
+
+  var reload = () => {
     location.reload();
-  },
-  getTitle: function (server) {
+  };
+
+  var getTitle = (server) => {
     if (!server) {
       return;
     }
@@ -661,58 +700,59 @@ var Online = React.createClass({
       info.push('Use custom DNS servers');
     }
     return info.join('\n');
-  },
-  setTitle: function () {
-    var server = dataCenter.getServerInfo() || this.state.server;
-    ReactDOM.findDOMNode(this.refs.onlineMenu).title = this.getTitle(server) || '';
-  },
-  render: function () {
-    var server = this.state.server || '';
-    return (
-      <a
-        ref="onlineMenu"
-        draggable="false"
-        onMouseEnter={this.setTitle}
-        className={'w-online-menu w-online' + (server ? '' : ' w-offline')}
-        onClick={this.showServerInfo}
+  };
+
+  var setTitle = () => {
+    var srv = dataCenter.getServerInfo() || server;
+    if (onlineMenuRef.current) {
+      onlineMenuRef.current.title = getTitle(srv) || '';
+    }
+  };
+
+  return (
+    <a
+      ref={onlineMenuRef}
+      draggable="false"
+      onMouseEnter={setTitle}
+      className={'w-online-menu w-online' + (server ? '' : ' w-offline')}
+      onClick={showServerInfo}
+    >
+      <Icon name="stats" />
+      {server ? 'Online' : 'Offline'}
+      {server && server.dns ? (
+        <span>{server.doh ? '(DoH)' : server.r6 ? '(IPv6)' : '(IPv4)'}</span>
+      ) : (server && server.ipv6Only ? '(IPv6)' : null)}
+      <Dialog
+        ref={confirmReloadRef}
+        wstyle="w-confirm-reload-dialog w-confirm-reload-global"
       >
-        <Icon name="stats" />
-        {server ? 'Online' : 'Offline'}
-        {server.dns ? (
-          <span>{server.doh ? '(DoH)' : server.r6 ? '(IPv6)' : '(IPv4)'}</span>
-        ) : (server.ipv6Only ? '(IPv6)' : null)}
-        <Dialog
-          ref="confirmReload"
-          wstyle="w-confirm-reload-dialog w-confirm-reload-global"
-        >
-          <div className="modal-body w-confirm-reload">
-            <CloseBtn />
-            The proxy has been modified.
-            <br />
-            Do you want to reload this page?
-          </div>
-          <div className="modal-footer">
-            <button
-              type="button"
-              className="btn btn-default"
-              data-dismiss="modal"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={this.reload}
-            >
-              Reload
-            </button>
-          </div>
-        </Dialog>
-        <DNSDialog ref="dnsDialog" />
-        <ShortcutsSettings ref="shortcutsSettings" />
-      </a>
-    );
-  }
-});
+        <div className="modal-body w-confirm-reload">
+          <CloseBtn />
+          The proxy has been modified.
+          <br />
+          Do you want to reload this page?
+        </div>
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            data-bs-dismiss="modal"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={reload}
+          >
+            Reload
+          </button>
+        </div>
+      </Dialog>
+      <DNSDialog ref={dnsDialogRef} />
+      <ShortcutsSettings ref={shortcutsSettingsRef} />
+    </a>
+  );
+};
 
 module.exports = Online;

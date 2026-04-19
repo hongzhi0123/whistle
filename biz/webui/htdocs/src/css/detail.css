@@ -91,7 +91,7 @@ div.w-detail-inspectors-tabs {
   font-weight: bold;
 }
 
-.w-detail .glyphicon-menu-hamburger {
+.w-detail .bi-list {
   color: var(--b-frames);
 }
 

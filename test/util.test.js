@@ -9,7 +9,7 @@ var httpAgent = require('http').Agent;
 var WebSocket = require('ws');
 var events = require('./events');
 var config = require('./config.test');
-var request = require('request');
+var request = require('./simple-request');
 var requestProxy = request.defaults({
   proxy : 'http://127.0.0.1:' + config.port
 });

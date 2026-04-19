@@ -30,25 +30,31 @@ var ACTION_OPTIONS = [
   }
 ];
 
-var RecordBtn = React.createClass({
-  getInitialState: function () {
-    return { stop: false };
-  },
-  onClick: function () {
-    var stop = !this.state.stop;
-    this.state.pause = false;
-    this.state.stop = stop;
+var RecordBtn = React.memo(function RecordBtn({ onClick, hide, disabledRecord }) {
+  var _ = React.useState({ stop: false, pause: false, showActionOptions: false });
+  var state = _[0];
+  var setState = _[1];
+
+  var stop = state.stop;
+  var pause = state.pause;
+  var showActionOptions = state.showActionOptions;
+
+  var onClickHandler = function() {
+    var newStop = !stop;
+    setState(function(prev) {
+      prev.pause = false;
+      prev.stop = newStop;
+      return { stop: newStop, pause: false, showActionOptions: prev.showActionOptions };
+    });
     ACTION_OPTIONS[0] = PAUSE_OPTION;
-    this.props.onClick(stop ? 'stop' : 'refresh');
-    this.setState({});
-  },
-  componentDidMount: function () {
-    events.on('toggleNetworkState', this.onClick);
-  },
-  enable: function (flag) {
-    var state = this.state;
-    var pause = state.pause;
-    var stop = state.stop;
+    onClick(newStop ? 'stop' : 'refresh');
+  };
+
+  React.useEffect(function() {
+    events.on('toggleNetworkState', onClickHandler);
+  }, []);
+
+  var enable = function(flag) {
     if (flag === 'stop') {
       if (stop && !pause) {
         return;
@@ -59,71 +65,71 @@ var RecordBtn = React.createClass({
       }
     } else {
       if (stop || pause) {
-        this.onClick();
+        onClickHandler();
       }
       return;
     }
 
-    this.onClickOption({ id: flag });
-  },
-  showActionOptions: function () {
-    this.setState({
-      showActionOptions: true
+    onClickOption({ id: flag });
+  };
+
+  var showActionOptionsHandler = function() {
+    setState(function(prev) {
+      return { stop: prev.stop, pause: prev.pause, showActionOptions: true };
     });
-  },
-  hideActionOptions: function () {
-    this.setState({
-      showActionOptions: false
+  };
+
+  var hideActionOptionsHandler = function() {
+    setState(function(prev) {
+      return { stop: prev.stop, pause: prev.pause, showActionOptions: false };
     });
-  },
-  onClickOption: function (option) {
+  };
+
+  var onClickOption = function(option) {
     if (option.id === 'pause') {
       ACTION_OPTIONS[0] = STOP_OPTION;
-      this.state.pause = true;
-      this.state.stop = true;
+      setState(function(prev) {
+        return { stop: true, pause: true, showActionOptions: prev.showActionOptions };
+      });
     } else if (option.id === 'stop') {
       ACTION_OPTIONS[0] = PAUSE_OPTION;
-      this.state.pause = false;
-      this.state.stop = true;
+      setState(function(prev) {
+        return { stop: true, pause: false, showActionOptions: prev.showActionOptions };
+      });
     }
-    this.props.onClick(option.id);
-    this.hideActionOptions();
-  },
-  render: function () {
-    var state = this.state;
-    var hide = this.props.hide;
-    var pause = state.pause;
-    var stop = state.stop;
-    var disabled = stop || pause;
-    var title = 'Click to ' + (disabled ? 'start' : 'stop') + ' record';
+    onClick(option.id);
+    hideActionOptionsHandler();
+  };
 
-    return (
-      <div
-        onMouseEnter={this.showActionOptions}
-        onMouseLeave={this.hideActionOptions}
-        className={
-          'w-menu-wrapper w-switch-btn w-menu-auto' +
-          (state.showActionOptions ? ' w-menu-wrapper-show' : '') +
-          (hide ? ' hide' : '')
-        }
+  var disabled = stop || pause;
+  var title = 'Click to ' + (disabled ? 'start' : 'stop') + ' record';
+
+  return (
+    <div
+      onMouseEnter={showActionOptionsHandler}
+      onMouseLeave={hideActionOptionsHandler}
+      className={
+        'w-menu-wrapper w-switch-btn w-menu-auto' +
+        (showActionOptions ? ' w-menu-wrapper-show' : '') +
+        (hide ? ' hide' : '')
+      }
+    >
+      <a
+        onClick={onClickHandler}
+        draggable="false"
+        className={'w-scroll-menu' + (disabled ? ' w-pause' : '') + (disabledRecord ? ' w-disabled' : '')}
+        title={title}
       >
-        <a
-          onClick={this.onClick}
-          draggable="false"
-          className={'w-scroll-menu' + (disabled ? ' w-pause' : '') + (this.props.disabledRecord ? ' w-disabled' : '')}
-          title={title}
-        >
-          <Icon name={pause ? 'minus-sign' : 'stop'} />
-          Record
-        </a>
-        <MenuItem
-          options={ACTION_OPTIONS}
-          className="w-remove-menu-item"
-          onClickOption={this.onClickOption}
-        />
-      </div>
-    );
-  }
+        <Icon name={pause ? 'minus-sign' : 'stop'} />
+        Record
+      </a>
+      <MenuItem
+        options={ACTION_OPTIONS}
+        className="w-remove-menu-item"
+        onClickOption={onClickOption}
+      />
+    </div>
+  );
 });
 
 module.exports = RecordBtn;

@@ -1,13 +1,12 @@
 var React = require('react');
-
-var LazyInit = React.createClass({
-  render: function () {
-    if (!this.props.inited && !this._inited) {
-      return null;
-    }
-    this._inited = true;
-    return this.props.children;
+var { useRef } = React;
+function LazyInit(props) {
+  var inited = useRef(false);
+  if (!props.inited && !inited.current) {
+    return null;
   }
-});
+  inited.current = true;
+  return props.children;
+}
 
 module.exports = LazyInit;

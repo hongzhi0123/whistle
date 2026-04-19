@@ -14,147 +14,173 @@ var addHistory = function(url, history) {
   return history ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'history=' + encodeURIComponent(history) : url;
 };
 
-var SyncDialog = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  show: function (plugin, rulesModal, valuesModal, cb) {
-    var self = this;
-    self.rulesModal = rulesModal;
-    self.valuesModal = valuesModal;
-    self.plugin = plugin;
-    if (!util.isString(plugin.rulesUrl)) {
-      plugin.rulesUrl = null;
-    }
-    if (!util.isString(plugin.valuesUrl)) {
-      plugin.valuesUrl = null;
-    }
-    if (plugin.rulesUrl || plugin.valuesUrl) {
-      self.setState(plugin, typeof cb === 'function' ? cb : function () {
-        self.refs.syncDialog.show();
-      });
-    }
-  },
-  _syncRules: function(history) {
-    var self = this;
-    var rulesUrl = self.state.rulesUrl;
-    if (self.loadingRules || !util.isString(rulesUrl)) {
+var SyncDialog = React.forwardRef(function SyncDialog(_, ref) {
+  var dialogRef = React.useRef(null);
+  var kvDialogRef = React.useRef(null);
+  var pluginRef = React.useRef(null);
+  var rulesModalRef = React.useRef(null);
+  var valuesModalRef = React.useRef(null);
+  var loadingRulesRef = React.useRef(false);
+  var loadingValuesRef = React.useRef(false);
+
+  var _React$useState = React.useState({}),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  var _syncRules = React.useCallback(function (history) {
+    var rulesUrl = state.rulesUrl;
+    if (loadingRulesRef.current || !util.isString(rulesUrl)) {
       return;
     }
-    self.loadingRules = Date.now() || 1;
-    rulesUrl = addHistory(rulesUrl, history);
+    loadingRulesRef.current = Date.now() || 1;
+    var url = addHistory(rulesUrl, history);
     var loadRules = dataCenter.createCgi(
-      util.getPluginCgiUrl(self.state.moduleName, rulesUrl)
+      util.getPluginCgiUrl(state.moduleName, url)
     );
     loadRules(function (data, xhr) {
-      self.loadingRules = false;
-      self.setState({});
+      loadingRulesRef.current = false;
+      setState(function (prev) { return Object.assign({}, prev); });
       if (!data) {
         return util.showSystemError(xhr);
       }
-      self.plugin.selectedRulesHistory = history;
-      self.refs.kvDialog.show(data, self.rulesModal, self.valuesModal, false, history);
+      pluginRef.current.selectedRulesHistory = history;
+      kvDialogRef.current.show(data, rulesModalRef.current, valuesModalRef.current, false, history);
     });
-    self.setState({});
-  },
-  _syncValues: function (history) {
-    var self = this;
-    var valuesUrl = self.state.valuesUrl;
-    if (self.loadingValues || !util.isString(valuesUrl)) {
+    setState(function (prev) { return Object.assign({}, prev); });
+  }, [state.rulesUrl, state.moduleName]);
+
+  var _syncValues = React.useCallback(function (history) {
+    var valuesUrl = state.valuesUrl;
+    if (loadingValuesRef.current || !util.isString(valuesUrl)) {
       return;
     }
-    self.loadingValues = Date.now() || 1;
-    valuesUrl = addHistory(valuesUrl, history);
+    loadingValuesRef.current = Date.now() || 1;
+    var url = addHistory(valuesUrl, history);
     var loadValues = dataCenter.createCgi(
-      util.getPluginCgiUrl(self.state.moduleName, valuesUrl)
+      util.getPluginCgiUrl(state.moduleName, url)
     );
     loadValues(function (data, xhr) {
-      self.loadingValues = false;
-      self.setState({});
+      loadingValuesRef.current = false;
+      setState(function (prev) { return Object.assign({}, prev); });
       if (!data) {
         return util.showSystemError(xhr);
       }
-      self.plugin.selectedValuesHistory = history;
-      self.refs.kvDialog.show(data, self.rulesModal, self.valuesModal, true, history);
+      pluginRef.current.selectedValuesHistory = history;
+      kvDialogRef.current.show(data, rulesModalRef.current, valuesModalRef.current, true, history);
     });
-    self.setState({});
-  },
-  showKVDialog: function (data, rulesModal, valuesModal, isValues) {
-    this.refs.kvDialog.show(data, rulesModal, valuesModal, isValues);
-  },
-  syncRules: function () {
-    this._syncRules(this.plugin.selectedRulesHistory);
-  },
-  syncValues: function () {
-    this._syncValues(this.plugin.selectedValuesHistory);
-  },
-  onHistoryChange: function(history, isValues) {
+    setState(function (prev) { return Object.assign({}, prev); });
+  }, [state.valuesUrl, state.moduleName]);
+
+  var syncRules = React.useCallback(function () {
+    _syncRules(pluginRef.current && pluginRef.current.selectedRulesHistory);
+  }, [_syncRules]);
+
+  var syncValues = React.useCallback(function () {
+    _syncValues(pluginRef.current && pluginRef.current.selectedValuesHistory);
+  }, [_syncValues]);
+
+  var onHistoryChange = React.useCallback(function (history, isValues) {
     if (isValues) {
-      this._syncValues(history);
+      _syncValues(history);
     } else {
-      this._syncRules(history);
+      _syncRules(history);
     }
-  },
-  render: function () {
-    var state = this.state;
-    var loadingRules = this.loadingRules;
-    var loadingValues = this.loadingValues;
-    return (
-      <Dialog ref="syncDialog" wstyle="w-sync-dialog">
-        <div className="modal-body">
-          <button
-            onClick={this.syncRules}
-            disabled={loadingRules || !util.isString(state.rulesUrl)}
-            type="button"
-            className="btn btn-primary"
-          >
-            <Icon name="list" />{' '}
-            {showLoading(loadingRules) ? 'Loading' : 'Sync'} Rules
-          </button>
-          <button
-            onClick={this.syncValues}
-            disabled={loadingValues || !util.isString(state.valuesUrl)}
-            type="button"
-            className="btn btn-default"
-          >
-            <Icon name="folder-close" />{' '}
-            {showLoading(loadingValues) ? 'Loading' : 'Sync'} Values
-          </button>
-        </div>
-        <div className="modal-footer">
-          <button
-            type="button"
-            className="btn btn-default"
-            data-dismiss="modal"
-          >
-            Close
-          </button>
-        </div>
-        <KVDialog onHistoryChange={this.onHistoryChange} ref="kvDialog" />
-      </Dialog>
-    );
-  }
+  }, [_syncRules, _syncValues]);
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: function (plugin, rulesModal, valuesModal, cb) {
+        rulesModalRef.current = rulesModal;
+        valuesModalRef.current = valuesModal;
+        pluginRef.current = plugin;
+        if (!util.isString(plugin.rulesUrl)) {
+          plugin.rulesUrl = null;
+        }
+        if (!util.isString(plugin.valuesUrl)) {
+          plugin.valuesUrl = null;
+        }
+        if (plugin.rulesUrl || plugin.valuesUrl) {
+          var newState = {
+            rulesUrl: plugin.rulesUrl,
+            valuesUrl: plugin.valuesUrl,
+            moduleName: plugin.moduleName
+          };
+          if (typeof cb === 'function') {
+            setState(newState);
+            cb();
+          } else {
+            setState(newState);
+            setTimeout(function () { dialogRef.current.show(); }, 0);
+          }
+        }
+      },
+      syncRules: syncRules,
+      syncValues: syncValues,
+      showKVDialog: function (data, rulesModal, valuesModal, isValues) {
+        kvDialogRef.current.show(data, rulesModal, valuesModal, isValues);
+      }
+    };
+  }, [syncRules, syncValues]);
+
+  var loadingRules = loadingRulesRef.current;
+  var loadingValues = loadingValuesRef.current;
+  return (
+    <Dialog ref={dialogRef} wstyle="w-sync-dialog">
+      <div className="modal-body">
+        <button
+          onClick={syncRules}
+          disabled={loadingRules || !util.isString(state.rulesUrl)}
+          type="button"
+          className="btn btn-primary"
+        >
+          <Icon name="list" />{' '}
+          {showLoading(loadingRules) ? 'Loading' : 'Sync'} Rules
+        </button>
+        <button
+          onClick={syncValues}
+          disabled={loadingValues || !util.isString(state.valuesUrl)}
+          type="button"
+          className="btn btn-secondary"
+        >
+          <Icon name="folder-close" />{' '}
+          {showLoading(loadingValues) ? 'Loading' : 'Sync'} Values
+        </button>
+      </div>
+      <div className="modal-footer">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-bs-dismiss="modal"
+        >
+          Close
+        </button>
+      </div>
+      <KVDialog onHistoryChange={onHistoryChange} ref={kvDialogRef} />
+    </Dialog>
+  );
 });
 
-var SyncDialogWrap = React.createClass({
-  shouldComponentUpdate: function () {
-    return false;
-  },
-  show: function (plugin, rulesModal, valuesModal, cb) {
-    this.refs.syncDialog.show(plugin, rulesModal, valuesModal, cb);
-  },
-  syncRules: function() {
-    this.refs.syncDialog.syncRules();
-  },
-  syncValues: function() {
-    this.refs.syncDialog.syncValues();
-  },
-  showKVDialog: function (data, rulesModal, valuesModal, isValues) {
-    this.refs.syncDialog.showKVDialog(data, rulesModal, valuesModal, isValues);
-  },
-  render: function () {
-    return <SyncDialog ref="syncDialog" />;
-  }
-});
+var SyncDialogWrap = React.memo(React.forwardRef(function SyncDialogWrap(_, ref) {
+  var syncDialogRef = React.useRef(null);
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: function (plugin, rulesModal, valuesModal, cb) {
+        syncDialogRef.current.show(plugin, rulesModal, valuesModal, cb);
+      },
+      syncRules: function () {
+        syncDialogRef.current.syncRules();
+      },
+      syncValues: function () {
+        syncDialogRef.current.syncValues();
+      },
+      showKVDialog: function (data, rulesModal, valuesModal, isValues) {
+        syncDialogRef.current.showKVDialog(data, rulesModal, valuesModal, isValues);
+      }
+    };
+  }, []);
+
+  return <SyncDialog ref={syncDialogRef} />;
+}));
 
 module.exports = SyncDialogWrap;

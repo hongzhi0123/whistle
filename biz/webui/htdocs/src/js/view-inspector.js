@@ -1,34 +1,40 @@
 var React = require('react');
+var { useState, useEffect } = require('react');
 var events = require('./events');
 
-var ViewInspector = React.createClass({
-  getInitialState: function () {
-    return { visible: false };
-  },
-  showInspectors: function () {
-    events.trigger('setActiveSession', this.props.reqId);
+var ViewInspector = (props) => {
+  var [visible, setVisible] = useState(false);
+
+  var showInspectors = () => {
+    events.trigger('setActiveSession', props.reqId);
     events.trigger('showInspectors');
-  },
-  shouldComponentUpdate: function (nextProps, nextState) {
-    var reqId = nextProps.reqId;
-    var isChanged = this.props.reqId !== reqId;
-    if (isChanged) {
-      events.trigger('checkViewInspectors', reqId);
+  };
+
+  useEffect(() => {
+    var handler = (_, newVisible) => {
+      setVisible(newVisible);
+    };
+    
+    events.on('showViewInspectorsBtn', handler);
+    events.trigger('checkViewInspectors', props.reqId);
+    
+    // Cleanup function
+    return () => {
+      // Note: We can't remove the event listener directly as the events module doesn't expose removal
+    };
+  }, []);
+
+  useEffect(() => {
+    if (props.reqId) {
+      events.trigger('checkViewInspectors', props.reqId);
     }
-    return isChanged || this.state.visible !== nextState.visible;
-  },
-  componentDidMount: function() {
-    events.on('showViewInspectorsBtn', (_, visible) => {
-      this.setState({ visible: visible });
-    });
-    events.trigger('checkViewInspectors', this.props.reqId);
-  },
-  render: function() {
-    if (!this.state.visible || !this.props.reqId) {
-      return null;
-    }
-    return <a className="w-view-inspectors-btn" onClick={this.showInspectors}>View server-received request data</a>;
+  }, [props.reqId]);
+
+  if (!visible || !props.reqId) {
+    return null;
   }
-});
+  
+  return <a className="w-view-inspectors-btn" onClick={showInspectors}>View server-received request data</a>;
+};
 
 module.exports = ViewInspector;

@@ -32,7 +32,7 @@
 .w-plugin-tab-disabled {
   color: var(--c-disabled) !important;
 }
-.w-plugin-tab-disabled .glyphicon-ban-circle {
+.w-plugin-tab-disabled .bi-slash-circle {
   vertical-align: text-top;
   margin-right: 3px;
   color: var(--c-disabled) !important;
@@ -71,7 +71,7 @@
   top: 0;
 }
 
-.w-nav-tabs > .nav > .w-nav-normal-tab > a .glyphicon-cloud {
+.w-nav-tabs > .nav > .w-nav-normal-tab > a .bi-cloud {
   top: 2px;
 }
 

@@ -22,11 +22,11 @@
   vertical-align: text-top;
 }
 
-.w-ctx-menu-list .w-ctx-item-tt .glyphicon {
+.w-ctx-menu-list .w-ctx-item-tt .bi {
   margin-right: 5px;
 }
 
-.w-ctx-menu-list .glyphicon-play {
+.w-ctx-menu-list .bi-play-fill {
   line-height: 28px;
   font-size: 10px;
   margin-left: 10px;

@@ -1,6 +1,5 @@
 require('../css/composer.css');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var $ = require('jquery');
 var dataCenter = require('./data-center');
 var util = require('./util');
@@ -23,74 +22,30 @@ var CloseBtn = require('./close-btn');
 var ViewInspector = require('./view-inspector');
 
 var METHODS = [
-  'GET',
-  'POST',
-  'PUT',
-  'HEAD',
-  'TRACE',
-  'DELETE',
-  'SEARCH',
-  'QUERY',
-  'CONNECT',
-  'UPGRADE',
-  'WEBSOCKET',
-  'PROPFIND',
-  'PROPPATCH',
-  'MKCOL',
-  'COPY',
-  'MOVE',
-  'LOCK',
-  'UNLOCK',
-  'OPTIONS',
-  'PURGE',
-  'ACL',
-  'BIND',
-  'CHECKOUT',
-  'LINK',
-  'M-SEARCH',
-  'MERGE',
-  'MKACTIVITY',
-  'MKCALENDAR',
-  'NOTIFY',
-  'PATCH',
-  'PRI',
-  'REBIND',
-  'REPORT',
-  'SOURCE',
-  'SUBSCRIBE',
-  'UNBIND',
-  'UNLINK',
-  'UNSUBSCRIBE'
+  'GET','POST','PUT','HEAD','TRACE','DELETE','SEARCH','QUERY','CONNECT',
+  'UPGRADE','WEBSOCKET','PROPFIND','PROPPATCH','MKCOL','COPY','MOVE',
+  'LOCK','UNLOCK','OPTIONS','PURGE','ACL','BIND','CHECKOUT','LINK',
+  'M-SEARCH','MERGE','MKACTIVITY','MKCALENDAR','NOTIFY','PATCH','PRI',
+  'REBIND','REPORT','SOURCE','SUBSCRIBE','UNBIND','UNLINK','UNSUBSCRIBE'
 ];
 var SEND_CTX_MENU = [
   { name: 'Send Body Via File', action: 'file' },
   { name: 'Replay Times' },
   { name: 'Show History', action: 'history' },
-  {
-    name: 'Service',
-    list: [
-      { name: 'Create API Test', action: 'createApiTest' },
-      { name: 'Copy As Script', action: 'copyAsScript' },
-      { name: 'Share Via URL', action: 'Export' }
-    ]
-  }
+  { name: 'Service', list: [
+    { name: 'Create API Test', action: 'createApiTest' },
+    { name: 'Copy As Script', action: 'copyAsScript' },
+    { name: 'Share Via URL', action: 'Export' }
+  ]}
 ];
-var findDOMNode = ReactDOM.findDOMNode;
 var MAX_FILE_SIZE = 1024 * 1024 * 20;
 var MAX_RES_SIZE = 1024 * 1024 * 3;
-
-var TYPES = {
-  form: 'application/x-www-form-urlencoded',
-  upload: 'multipart/form-data',
-  text: 'text/plain',
-  json: 'application/json',
-  custom: ''
-};
+var TYPES = { form: 'application/x-www-form-urlencoded', upload: 'multipart/form-data', text: 'text/plain', json: 'application/json', custom: '' };
 var TIPS = 'Requests cannot bring rules in strict mode';
 var TYPE_CONF_RE = /;.+$/;
 var WS_RE = /^wss?:\/\//i;
-var WS_CONNNECT_RE = /^\s*connection\s*:\s*upgrade\s*$/im;
-var WS_UPGRADE_RE = /^\s*upgrade\s*:\s*websocket\s*$/im;
+var WS_CONN_RE = /^\s*connection\s*:\s*upgrade\s*$/im;
+var WS_UPG_RE = /^\s*upgrade\s*:\s*websocket\s*$/im;
 var REV_TYPES = {};
 var MAX_HEADERS_SIZE = 1024 * 128;
 var MAX_BODY_SIZE = 1024 * 256;
@@ -98,52 +53,32 @@ var MAX_UPLOAD_SIZE = MAX_BODY_SIZE * 2;
 var MAX_COUNT = 64;
 var MAX_REPEAT_TIMES = 100;
 var RULES_HEADER = 'x-whistle-rule-value';
-Object.keys(TYPES).forEach(function (name) {
-  REV_TYPES[TYPES[name]] = name;
-});
+Object.keys(TYPES).forEach(function (name) { REV_TYPES[TYPES[name]] = name; });
 
-var getTabClass = function (active) {
-  return active ? 'w-tab-btn w-active' : 'w-tab-btn';
-};
+var getTabClass = function (active) { return active ? 'w-tab-btn w-active' : 'w-tab-btn'; };
 
 function getString(str, len) {
-  if (typeof str !== 'string') {
-    return '';
-  }
+  if (typeof str !== 'string') return '';
   len = len || MAX_BODY_SIZE;
   return str.length > len ? str.substring(0, len) : str;
 }
 
 function hasReqBody(method, url, headers) {
-  if (method === 'CONNECT' || util.hasRequestBody(method) || WS_RE.test(url)) {
-    return true;
-  }
-  return headers && WS_CONNNECT_RE.test(headers) && WS_UPGRADE_RE.test(headers);
+  if (method === 'CONNECT' || util.hasRequestBody(method) || WS_RE.test(url)) return true;
+  return headers && WS_CONN_RE.test(headers) && WS_UPG_RE.test(headers);
 }
 
-function hexToStr(str) {
-  str = util.getBase64FromHexText(str);
-  return util.base64Decode(str);
-}
-
-function strToHex(str) {
-  var base64 = util.toBase64(str);
-  return util.getHexText(util.getHexFromBase64(base64));
-}
+function hexToStr(str) { return util.base64Decode(util.getBase64FromHexText(str)); }
+function strToHex(str) { return util.getHexText(util.getHexFromBase64(util.toBase64(str))); }
 
 function getType(headers) {
-  var keys = Object.keys(headers);
-  var type;
+  var keys = Object.keys(headers); var type;
   for (var i = 0, len = keys.length; i < len; i++) {
     var name = keys[i];
     if (name.toLowerCase() === 'content-type') {
-      if (type) {
-        return 'custom';
-      }
+      if (type) return 'custom';
       var value = headers[name];
-      if (!value || typeof value !== 'string') {
-        return 'custom';
-      }
+      if (!value || typeof value !== 'string') return 'custom';
       value = value.split(';')[0].trim().toLowerCase();
       type = REV_TYPES[value] || 'custom';
     }
@@ -151,1038 +86,607 @@ function getType(headers) {
   return type || 'custom';
 }
 
-function isUpload(headers) {
-  return headers === 'upload' || getType(headers) === 'upload';
+function isUpload(headers) { return headers === 'upload' || getType(headers) === 'upload'; }
+function escapeRules(rules) { return rules && encodeURIComponent(rules.join('\n')); }
+function getUploadType(type, boundary) { return ((type || 'multipart/form-data') + '').replace(/;?\s*boundary=.*$/, '') + '; boundary=' + boundary; }
+function getStatus(statusCode) { if (statusCode == 403) return 'forbidden'; if (statusCode && (!/^\d+$/.test(statusCode) || statusCode >= 400)) return 'error'; return ''; }
+function replaceCRLF(body) { return body && body.replace(/\r\n|\r|\n/g, '\r\n'); }
+function getComposerTime(composerTime) { if (!composerTime || !composerTime.endTime) return; var time = composerTime.endTime - composerTime.startTime; return time >= 1000 ? (time / 1000) + 's' : time + 'ms'; }
+
+function parseInitialState() {
+  var rules = storage.get('composerRules');
+  var data = util.parseJSON(storage.get('composerData')) || {};
+  var showPretty = storage.get('showPretty') == '1';
+  var useH2 = storage.get('useH2InComposer') == '1';
+  var disableComposerRules = storage.get('disableComposerRules') == '1';
+  var method = data.method;
+  var body = getString(data.body);
+  if (body && body !== data.body) message.warn('Body content limited to 256KB (excess will be truncated)');
+  var headers = util.parseHeaders(data.headers);
+  var type = getType(headers);
+  return {
+    loading: true, repeatTimes: 1, historyData: [], disableBody: !!storage.get('disableComposerBody'),
+    enableProxyRules: storage.get('composerProxyRules') !== '', url: data.url,
+    method: METHODS.indexOf(method) === -1 ? 'GET' : method,
+    headers: getString(data.headers, MAX_HEADERS_SIZE), body: body, tabName: 'Request',
+    showPretty: showPretty, useH2: useH2, rules: typeof rules === 'string' ? rules : '',
+    type: type, disableComposerRules: disableComposerRules,
+    isHexText: !!storage.get('showHexTextBody'), isCRLF: !!storage.get('useCRLBody')
+  };
 }
 
-function escapeRules(rules) {
-  rules = rules.join('\n');
-  return rules && encodeURIComponent(rules);
-}
+var Composer = React.memo(function Composer(props) {
+  var initialState = React.useMemo(function() { return parseInitialState(); }, []);
+  var _React$useState = React.useState(initialState), state = _React$useState[0], setState = _React$useState[1];
 
-function getUploadType(type, boundary) {
-  if (type) {
-    type = (type + '').replace(/;?\s*boundary=.*$/, '');
-  }
-  return (type || 'multipart/form-data') + '; boundary=' + boundary;
-}
+  var urlRef = React.useRef(null);
+  var methodRef = React.useRef(null);
+  var headersRef = React.useRef(null);
+  var bodyRef = React.useRef(null);
+  var composerRulesRef = React.useRef(null);
+  var prettyHeadersRef = React.useRef(null);
+  var prettyBodyRef = React.useRef(null);
+  var uploadBodyRef = React.useRef(null);
+  var paramsEditorRef = React.useRef(null);
+  var hintsRef = React.useRef(null);
+  var contextMenuRef = React.useRef(null);
+  var setRepeatTimesRef = React.useRef(null);
+  var repeatTimesRef = React.useRef(null);
+  var repeatBtnRef = React.useRef(null);
+  var cookiesDialogRef = React.useRef(null);
+  var readLocalFileRef = React.useRef(null);
+  var readLocalFileFormRef = React.useRef(null);
+  var rulesConRef = React.useRef(null);
 
-function getStatus(statusCode) {
-  if (statusCode == 403) {
-    return 'forbidden';
-  }
-  if (statusCode && (!/^\d+$/.test(statusCode) || statusCode >= 400)) {
-    return 'error';
-  }
-  return '';
-}
+  var historyUrlsRef = React.useRef([]);
+  var hasBodyRef = React.useRef(false);
+  var _preBodyRef = React.useRef(null);
+  var _preHexRef = React.useRef(null);
+  var _isCRLFRef = React.useRef(false);
+  var _selectedItemRef = React.useRef(null);
+  var _isReplayRef = React.useRef(false);
+  var localFileBase64Ref = React.useRef(null);
+  var _curDataIdRef = React.useRef(null);
+  var _reqIndexRef = React.useRef(0);
+  var _urlTimerRef = React.useRef(null);
+  var composerTimerRef = React.useRef(null);
+  var typeTimerRef = React.useRef(null);
+  var rulesTimerRef = React.useRef(null);
+  var comTimerRef = React.useRef(null);
+  var _pendingRef = React.useRef(false);
+  var _cacheCookiesRef = React.useRef(null);
+  var uploadBodyDataRef = React.useRef(null);
+  var resultRef = React.useRef(null);
+  var hintElemRef = React.useRef(null);
 
-function parseValue(value) {
-  if (value && typeof value === 'object') {
-    value.data = util.base64ToByteArray(value.base64) || util.EMPTY_BUF;
-    delete value.base64;
-  }
-}
-
-function replaceCRLF(body) {
-  return body && body.replace(/\r\n|\r|\n/g, '\r\n');
-}
-
-function getComposerTime(composerTime) {
-  if (!composerTime || !composerTime.endTime) {
-    return;
-  }
-  var time = composerTime.endTime - composerTime.startTime;
-  return time >= 1000 ? (time / 1000) + 's' : time + 'ms';
-}
-
-var Composer = React.createClass({
-  getInitialState: function () {
-    var rules = storage.get('composerRules');
-    var data = util.parseJSON(storage.get('composerData')) || {};
-    var showPretty = storage.get('showPretty') == '1';
-    var useH2 = storage.get('useH2InComposer') == '1';
-    var disableComposerRules = storage.get('disableComposerRules') == '1';
-    var method = data.method;
-    var body = getString(data.body);
-    if (body && body !== data.body) {
-      message.warn('Body content limited to 256KB (excess will be truncated)');
-    }
-    var headers = util.parseHeaders(data.headers);
-    var type = getType(headers);
-    if (data.base64 && isUpload(type)) {
-      this.uploadBodyData = data.base64 && this.parseUploadModal({ headers: headers, base64: data.base64 });
-    } else {
-      var uploadBodyData = util.parseRawJson(storage.get('composerUploadBody'), true);
-      if (uploadBodyData) {
-        Object.keys(uploadBodyData).forEach(function(name) {
-          var value = uploadBodyData[name];
-          if (Array.isArray(value)) {
-            value.forEach(parseValue);
-          } else {
-            parseValue(value);
-          }
-        });
-        this.uploadBodyData = uploadBodyData;
-      }
-    }
-    return {
-      loading: true,
-      repeatTimes: 1,
-      historyData: [],
-      disableBody: !!storage.get('disableComposerBody'),
-      enableProxyRules: storage.get('composerProxyRules') !== '',
-      url: data.url,
-      method: METHODS.indexOf(method) === -1 ? 'GET' : method,
-      headers: getString(data.headers, MAX_HEADERS_SIZE),
-      body: body,
-      tabName: 'Request',
-      showPretty: showPretty,
-      useH2: useH2,
-      rules: typeof rules === 'string' ? rules : '',
-      type: type,
-      disableComposerRules: disableComposerRules,
-      isHexText: !!storage.get('showHexTextBody'),
-      isCRLF: !!storage.get('useCRLBody')
-    };
-  },
-  componentDidMount: function () {
-    var self = this;
-    self.update(self.props.modal);
-    this.refs.uploadBody.update(this.uploadBodyData);
-    this.hintElem = $(findDOMNode(this.refs.hints));
-    dataCenter.onTakeTimeChange = function(time) {
-      self.setState({ composerTime: time });
-    };
-    events.on('_setComposerData', function(_, data) {
-      if (data) {
-        events.trigger('showComposerTab');
-        self.onCompose(data);
-      }
-    });
-    events.on('setComposer', function () {
-      if (self.state.pending || self.props.disabled) {
-        return;
-      }
-      var activeItem = self.props.modal;
-      if (!activeItem) {
-        return;
-      }
-      self.setState({ reqData: activeItem });
-      activeItem.frames && dataCenter.setComposerItem(activeItem);
-      var body = util.getBody(activeItem.req);
-      var updateComposer = function () {
-        var headers = activeItem.req.headers;
-        if (activeItem.h2Id) {
-          headers = $.extend({}, headers);
-          headers['x-whistle-alpn-protocol'] = activeItem.h2Id;
-          activeItem = $.extend({}, activeItem);
-          activeItem.req = $.extend({}, activeItem.req);
-          activeItem.req.headers = headers;
-        }
-        var state = {
-          useH2: activeItem.useH2,
-          url: activeItem.url,
-          headers: headers,
-          result: activeItem,
-          type: getType(headers),
-          method: activeItem.req.method,
-          tabName: 'Request'
-        };
-        var body = util.getBody(activeItem.req);
-        if (body) {
-          state.disableBody = false;
-          if (body.indexOf('\n') !== -1) {
-            state.isCRLF = body.indexOf('\r\n') !== -1;
-          }
-        }
-        storage.set('useCRLBody', state.isCRLF ? 1 : '');
-        self.setState(state, function () {
-          self.update(activeItem);
-          self.onComposerChange();
-        });
-        storage.set('useH2InComposer', activeItem.useH2 ? 1 : '');
-      };
-      if (body.length > MAX_BODY_SIZE) {
-        win.confirm(
-          'Request body exceeds limit and will be truncated. Continue?',
-          function (allow) {
-            if (allow) {
-              updateComposer();
-            }
-          }
-        );
-      } else {
-        updateComposer();
-      }
-    });
-    events.on('showFramesInComposer', function() {
-      self.setState({ tabName: 'Frames' });
-    });
-    events.on('updateStrictMode', function () {
-      self.setState({});
-    });
-    self.updatePrettyData();
-    $(document).on('click mousedown', function(e) {
-      var target = $(e.target);
-      if (!(target.closest('.w-com-params').length ||
-        target.closest('.w-com-params-editor').length ||
-        target.closest('.w-com-dialog').length ||
-        target.closest('.w-win-dialog').length ||
-        target.closest('.w-ctx-menu').length)) {
-        self.hideParams();
-      }
-      if (!(target.closest('.w-com-history-data').length ||
-        target.closest('.w-keep-history-data').length ||
-        target.closest('.w-replay-count-dialog').length ||
-        target.closest('.w-com-history-btn').length ||
-        target.closest('.w-copy-text-with-tips').length ||
-        target.closest('.w-ie-dialog').length ||
-        target.closest('.w-service-dialog').length)) {
-        self.hideHistory();
-      }
-    });
+  React.useEffect(function() {
+    update(props.modal);
+    if (uploadBodyRef.current && uploadBodyDataRef.current) uploadBodyRef.current.update(uploadBodyDataRef.current);
+    hintElemRef.current = $(hintsRef.current);
+    dataCenter.onTakeTimeChange = function(time) { setState(function(s) { return Object.assign({}, s, { composerTime: time }); }); };
+    events.on('_setComposerData', function(_, data) { if (data) { events.trigger('showComposerTab'); onCompose(data); }});
+    events.on('setComposer', onSetComposer);
+    events.on('showFramesInComposer', function() { setState(function(s) { return Object.assign({}, s, { tabName: 'Frames' }); }); });
+    events.on('updateStrictMode', function() { setState(function(s) { return Object.assign({}, s); }); });
+    $(document).on('click mousedown', handleDocClick);
     events.trigger('composerDidMount');
-  },
-  repeatTimesChange: function (e) {
-    var count = e.target.value.replace(/^\s*0*|[^\d]+/, '');
-    var repeatTimes = count.slice(0, 3);
-    if (repeatTimes > MAX_REPEAT_TIMES) {
-      repeatTimes = MAX_REPEAT_TIMES;
-    }
-    this.setState({ repeatTimes: repeatTimes });
-  },
-  repeatRequest: function(e) {
-    if (e && e.type !== 'click' && e.keyCode !== 13) {
-      return;
-    }
-    this.refs.setRepeatTimes.hide();
-    if (this._isReplay) {
-      this.onReplay(this.state.repeatTimes);
-    } else {
-      this.execute(null, this.state.repeatTimes);
-    }
-  },
-  loadHistory: function () {
-    var self = this;
-    if (self.state.loading === 2) {
-      return;
-    }
-    self.state.loading = 2;
-    dataCenter.getHistory(function (data) {
-      if (Array.isArray(data)) {
-        self.setState({
-          loading: 0,
-          historyData: self.formatHistory(data)
-        });
-        return;
-      }
-      setTimeout(this.loadHistory, 6000);
-    });
-  },
-  getMethod: function () {
-    var curMethod = this.state.method || 'GET';
-    var method = findDOMNode(this.refs.method).value || curMethod;
-    return method === '+ Custom' ? method : curMethod;
-  },
-  updatePrettyData: function () {
-    if (!this.state.showPretty) {
-      return;
-    }
-    var headers = findDOMNode(this.refs.headers).value;
-    var prettyHeaders = util.parseHeaders(headers);
-    this.refs.prettyHeaders.update(prettyHeaders);
-    var body = findDOMNode(this.refs.body).value;
-    if (body && this.state.isHexText) {
-      body = hexToStr(body);
-    }
-    body = util.parseQueryString(body, null, null, decodeURIComponent);
-    this.refs.prettyBody.update(body);
-  },
-  update: function (item) {
-    if (!item) {
-      return;
-    }
+    return function() {
+      events.off('_setComposerData');
+      events.off('setComposer', onSetComposer);
+      events.off('showFramesInComposer');
+      events.off('updateStrictMode');
+      $(document).off('click mousedown', handleDocClick);
+    };
+  }, []);
+
+  function handleDocClick(e) {
+    var target = $(e.target);
+    if (!(target.closest('.w-com-params').length || target.closest('.w-com-params-editor').length || target.closest('.w-com-dialog').length || target.closest('.w-win-dialog').length || target.closest('.w-ctx-menu').length)) hideParams();
+    if (!(target.closest('.w-com-history-data').length || target.closest('.w-keep-history-data').length || target.closest('.w-replay-count-dialog').length || target.closest('.w-com-history-btn').length || target.closest('.w-copy-text-with-tips').length || target.closest('.w-ie-dialog').length || target.closest('.w-service-dialog').length)) hideHistory();
+  }
+
+  function update(item) {
+    if (!item) return;
     var rulesHeaders = item.rulesHeaders;
     var rules = rulesHeaders && rulesHeaders[RULES_HEADER];
-    if (rules) {
-      rulesHeaders = $.extend({}, rulesHeaders);
-      delete rulesHeaders[RULES_HEADER];
-      this.updateRules(rules);
-    }
-    var refs = this.refs;
+    if (rules) { rulesHeaders = $.extend({}, rulesHeaders); delete rulesHeaders[RULES_HEADER]; updateRules(rules); }
     var req = item.req;
-    findDOMNode(refs.url).value = item.url;
-    findDOMNode(refs.method).value = req.method;
-    findDOMNode(refs.headers).value = util.getOriginalReqHeaders(item, rulesHeaders);
-    var bodyElem = findDOMNode(refs.body);
-    if (req.method === 'GET') {
-      bodyElem.value = '';
-    } else {
-      var body = this.state.isHexText
-        ? util.getHexText(util.getHex(req))
-        : util.getBody(req);
-      var value = getString(body);
-      bodyElem.value = value;
-    }
-    this.updatePrettyData();
-    this.updateUploadForm(req);
-  },
-  parseUploadModal: function(req) {
-    var fields = util.parseUploadBody(req);
-    var uploadModal = {};
-    fields &&
-      fields.forEach(function (field) {
-        var name = field.name;
-        var list = uploadModal[name];
-        if (list) {
-          list.push(field);
-        } else {
-          uploadModal[name] = [field];
-        }
-      });
-    return uploadModal;
-  },
-  updateUploadForm: function(req) {
-    if (!isUpload(req.headers)) {
-      return false;
-    }
-    this.refs.uploadBody.update(this.parseUploadModal(req));
-    return true;
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  getComposerData: function() {
-    var refs = this.refs;
-    var method = this.getMethod();
-    var url = findDOMNode(this.refs.url).value.trim();
-    var headers = findDOMNode(this.refs.headers).value;
+    if (urlRef.current) urlRef.current.value = item.url;
+    if (methodRef.current) methodRef.current.value = req.method;
+    if (headersRef.current) headersRef.current.value = util.getOriginalReqHeaders(item, rulesHeaders);
+    if (req.method === 'GET') { if (bodyRef.current) bodyRef.current.value = ''; }
+    else { var body = state.isHexText ? util.getHexText(util.getHex(req)) : util.getBody(req); if (bodyRef.current) bodyRef.current.value = getString(body); }
+    updatePrettyData();
+    updateUploadForm(req);
+  }
 
-    return {
-      url: url,
-      headers: headers,
-      method: method,
-      useH2: this.state.useH2 ? 1 : '',
-      body: replaceCRLF(findDOMNode(refs.body).value)
-    };
-  },
-  saveComposer: function () {
-    var data = this.getComposerData();
-    this.state.url = data.url;
-    this.state.headers = data.headers;
+  function parseUploadModal(req) {
+    var fields = util.parseUploadBody(req); var uploadModal = {};
+    fields && fields.forEach(function (field) { var list = uploadModal[field.name]; if (list) list.push(field); else uploadModal[field.name] = [field]; });
+    return uploadModal;
+  }
+
+  function updateUploadForm(req) { if (!isUpload(req.headers)) return false; if (uploadBodyRef.current) uploadBodyRef.current.update(parseUploadModal(req)); return true; }
+
+  function updatePrettyData() {
+    if (!state.showPretty || !headersRef.current || !bodyRef.current) return;
+    if (prettyHeadersRef.current) prettyHeadersRef.current.update(util.parseHeaders(headersRef.current.value));
+    var body = bodyRef.current.value;
+    if (body && state.isHexText) body = hexToStr(body);
+    if (prettyBodyRef.current) prettyBodyRef.current.update(util.parseQueryString(body, null, null, decodeURIComponent));
+  }
+
+  function onSetComposer() {
+    if (state.pending || props.disabled) return;
+    var activeItem = props.modal; if (!activeItem) return;
+    setState(function(s) { return Object.assign({}, s, { reqData: activeItem }); });
+    activeItem.frames && dataCenter.setComposerItem(activeItem);
+    var body = util.getBody(activeItem.req);
+    function doUpdate() {
+      var headers = activeItem.req.headers;
+      if (activeItem.h2Id) { headers = $.extend({}, headers); headers['x-whistle-alpn-protocol'] = activeItem.h2Id; activeItem = $.extend({}, activeItem); activeItem.req = $.extend({}, activeItem.req); activeItem.req.headers = headers; }
+      var newState = { useH2: activeItem.useH2, url: activeItem.url, headers: headers, result: activeItem, type: getType(headers), method: activeItem.req.method, tabName: 'Request' };
+      var body = util.getBody(activeItem.req);
+      if (body) { newState.disableBody = false; if (body.indexOf('\n') !== -1) newState.isCRLF = body.indexOf('\r\n') !== -1; }
+      storage.set('useCRLBody', newState.isCRLF ? 1 : '');
+      setState(function(s) { return Object.assign({}, s, newState); });
+      update(activeItem);
+      onComposerChange(true);
+      storage.set('useH2InComposer', activeItem.useH2 ? 1 : '');
+    }
+    if (body.length > MAX_BODY_SIZE) win.confirm('Request body exceeds limit and will be truncated. Continue?', function(allow) { if (allow) doUpdate(); });
+    else doUpdate();
+  }
+
+  function getComposerData() {
+    var method = methodRef.current && methodRef.current.value || state.method || 'GET';
+    var url = urlRef.current && urlRef.current.value.trim() || '';
+    var headers = headersRef.current && headersRef.current.value || '';
+    return { url: url, headers: headers, method: method === '+ Custom' ? method : state.method, useH2: state.useH2 ? 1 : '', body: replaceCRLF(bodyRef.current && bodyRef.current.value || '') };
+  }
+
+  function saveComposer() {
+    var data = getComposerData();
     storage.set('composerData', JSON.stringify(data));
-    if (this.hasBody != hasReqBody(data.method, data.url, data.headers)) {
-      this.setState({});
-    }
+    var hasBody = hasReqBody(data.method, data.url, data.headers);
+    if (hasBodyRef.current != hasBody) { hasBodyRef.current = hasBody; setState(function(s) { return Object.assign({}, s); }); }
     return data;
-  },
-  addHistory: function (params) {
-    var self = this;
-    var historyData = self.state.historyData;
-    params.date = Date.now();
-    for (var i = 0, len = historyData.length; i < len; i++) {
-      var item = historyData[i];
-      if (
-        item.url === params.url &&
-        item.method === params.method &&
-        item.headers === params.headers &&
-        item.body === params.body
-      ) {
-        params.selected = item.selected;
-        historyData.splice(i, 1);
-        break;
-      }
-    }
-    historyData.unshift(params);
-    var overflow = historyData.length - MAX_COUNT;
-    if (overflow > 0) {
-      historyData.splice(MAX_COUNT, overflow);
-    }
-    self.setState({ historyData: self.formatHistory(historyData) });
-  },
-  formatHistory: function (data) {
-    var result = [];
-    var histroyUrls = [];
-    var groupList = [];
-    var map = {};
-    var hasSelected;
-    data.forEach(function (item) {
-      if (!item.url || typeof item.url !== 'string') {
-        return;
-      }
-      if (histroyUrls.indexOf(item.url) === -1) {
-        histroyUrls.push(item.url);
-      }
-      var opts = util.parseUrl(item.url);
-      var host = opts ? opts.host : '';
-      var group = map[host];
-      if (!group) {
-        group = { title: host, list: [] };
-        groupList.push(group);
-        map[host] = group;
-      }
-      if (item.selected) {
-        if (hasSelected) {
-          item.selected = false;
-        } else {
-          hasSelected = true;
-        }
-      }
-      group.list.push(item);
-      item.path = opts ? opts.path : item.url;
-      item.protocol = opts ? opts.protocol.slice(0, -1) : 'HTTP';
-      item.protocol = /^([\w.-]+):\/\//i.test(item.url) ? RegExp.$1.toUpperCase() : 'HTTP';
-      item.body = item.body || '';
-      result.push(item);
-    });
-    if (!hasSelected && result[0]) {
-      result[0].selected = true;
-    }
-    result._groupList = groupList.reduce(function(list, group) {
-      list.push({ title: group.title});
-      group.list.forEach(function(item) {
-        list.push(item);
-      });
-      return list;
-    }, []);
-    this._histroyUrls = histroyUrls;
-    if (this.state.showHints) {
-      this.showHints();
-    }
-    return result;
-  },
-  onHexTextChange: function (e) {
-    var isHexText = e.target.checked;
-    storage.set('showHexTextBody', isHexText ? 1 : '');
-    var elem = findDOMNode(this.refs.body);
-    var body = elem.value;
-    if (body.trim()) {
-      if (isHexText) {
-        var isCRLF = this.state.isCRLF;
-        if (this._preBody === body && (!this._isCRLF === !isCRLF)) {
-          elem.value = this._preHex;
-        } else {
-          elem.value = strToHex(isCRLF ? replaceCRLF(body) : body);
-        }
-      } else {
-        this._preBody = hexToStr(body);
-        this._isCRLF = this.state.isCRLF;
-        this._preHex = body;
-        elem.value = this._preBody;
-      }
-    }
-    this.setState({ isHexText: isHexText });
-    this.saveComposer();
-  },
-  onCRLFChange: function (e) {
-    var isCRLF = e.target.checked;
-    storage.set('useCRLBody', isCRLF ? 1 : '');
-    this.setState({ isCRLF: isCRLF });
-  },
-  updateRules: function(rules) {
-    if (Array.isArray(rules)) {
-      rules = rules.join('\n');
-    }
+  }
+
+  function updateRules(rules) {
+    if (Array.isArray(rules)) rules = rules.join('\n');
     if (rules && typeof rules === 'string') {
       rules = util.decodeURIComponentSafe(rules);
-      findDOMNode(this.refs.composerRules).value = rules;
-      this.setState({ rules: rules });
-      this.onRulesChange();
-      this.setRulesDisable(false);
+      if (composerRulesRef.current) composerRulesRef.current.value = rules;
+      setState(function(s) { return Object.assign({}, s, { rules: rules }); });
+      onRulesChange();
+      setRulesDisable(false);
     }
-  },
-  onCompose: function (item) {
-    if (!item) {
-      return;
-    }
-    this.state.tabName = 'Request';
-    this.result = null;
-    var refs = this.refs;
+  }
+
+  function onCompose(item) {
+    if (!item) return;
+    setState(function(s) { return Object.assign({}, s, { tabName: 'Request' }); });
+    resultRef.current = null;
     var isHexText = !!item.isHexText;
     var headers = item.headers;
     var rules = [];
-    if (util.notEStr(item.rules)) {
-      rules.push(item.rules);
-    }
+    if (util.notEStr(item.rules)) rules.push(item.rules);
     var req = { headers: {}, base64: item.base64 };
-    this.handleFrames();
+    handleFrames();
     if (util.notEStr(headers)) {
       headers = headers.trim().split(/[\r\n]+/).filter(function(line) {
-        line = line.trim();
-        var index = line.indexOf(':');
-        var key = line;
-        var value;
-        if (index !== -1) {
-          key = line.substring(0, index);
-          value = line.substring(index + 1).trim();
-        }
-        key = key.toLowerCase();
-        // 忽略重名的字段
-        req.headers[key] = value;
-        if (key === RULES_HEADER) {
-          value && rules.push(value);
-          return false;
-        }
+        line = line.trim(); var index = line.indexOf(':'); var key = line, value;
+        if (index !== -1) { key = line.substring(0, index); value = line.substring(index + 1).trim(); }
+        key = key.toLowerCase(); req.headers[key] = value;
+        if (key === RULES_HEADER) { value && rules.push(value); return false; }
         return true;
       }).join('\r\n');
     }
-    if (rules.length) {
-      this.updateRules(rules.join('\n'));
-    }
-    if (util.isString(item.url)) {
-      findDOMNode(refs.url).value = item.url;
-      this.state.url = item.url;
-    }
-    if (util.isString(item.method)) {
-      findDOMNode(refs.method).value = item.method;
-      this.state.method = item.method;
-    }
-    if (util.isString(headers)) {
-      findDOMNode(refs.headers).value = headers;
-      this.state.headers = headers;
-    }
-    if (!isHexText && !item.body && item.base64) {
-      isHexText = true;
-    }
-    var body = isHexText && item.base64
-      ? util.getHexText(util.getHexFromBase64(item.base64))
-      : util.getText(item.body) || '';
-    this.state.tabName = 'Request';
-    this.state.result = '';
-    this.state.isHexText = isHexText;
-    this.state.useH2 = item.useH2;
-    if (item.disableBody != null) {
-      this.state.disableBody = !!item.disableBody;
-    } else if (body) {
-      this.state.disableBody = false;
-    }
-    if (item.isCRLF != null) {
-      this.state.isCRLF = !!item.isCRLF;
-      storage.set('useCRLBody', item.isCRLF ? 1 : '');
-    }
-    if (item.disableComposerRules != null) {
-      this.setRulesDisable(item.disableComposerRules);
-    }
-    if (item.enableProxyRules != null) {
-      this.state.enableProxyRules = !!item.enableProxyRules;
-      storage.set('composerProxyRules', item.enableProxyRules ? 1 : '');
-    }
-    if (!this.updateUploadForm(req)) {
-      findDOMNode(refs.body).value = body;
-    }
-    this.onComposerChange(true);
-    storage.set('disableComposerBody', this.state.disableBody ? 1 : '');
+    if (rules.length) updateRules(rules.join('\n'));
+    if (util.isString(item.url)) { if (urlRef.current) urlRef.current.value = item.url; }
+    if (util.isString(item.method)) { if (methodRef.current) methodRef.current.value = item.method; }
+    if (util.isString(headers)) { if (headersRef.current) headersRef.current.value = headers; }
+    if (!isHexText && !item.body && item.base64) isHexText = true;
+    var body = isHexText && item.base64 ? util.getHexText(util.getHexFromBase64(item.base64)) : util.getText(item.body) || '';
+    if (!updateUploadForm(req)) { if (bodyRef.current) bodyRef.current.value = body; }
+    setState(function(s) { return Object.assign({}, s, {
+      tabName: 'Request', result: '', isHexText: isHexText, useH2: item.useH2,
+      disableBody: item.disableBody != null ? !!item.disableBody : body ? false : s.disableBody,
+      isCRLF: item.isCRLF != null ? !!item.isCRLF : s.isCRLF,
+      enableProxyRules: item.enableProxyRules != null ? !!item.enableProxyRules : s.enableProxyRules
+    }); });
+    if (item.disableComposerRules != null) setRulesDisable(item.disableComposerRules);
+    onComposerChange(true);
+    storage.set('disableComposerBody', state.disableBody ? 1 : '');
     storage.set('useH2InComposer', item.useH2 ? 1 : '');
     storage.set('showHexTextBody', isHexText ? 1 : '');
-  },
-  onReplay: function (times) {
-    if (this._selectedItem) {
-      this.sendRequest($.extend({}, this._selectedItem, { repeatCount: times || 1, needResponse: false }));
-    }
-  },
-  handleUrlKeyUp: function(e) {
-    if (e.keyCode === 27) {
-      this.hideHints();
-    }
-  },
-  onUrlChange: function(e) {
-    this.onComposerChange(e);
-    clearTimeout(this._urlTimer);
-    this._urlTimer = setTimeout(this.showHints, 300);
-  },
-  onComposerChange: function (e) {
-    var self = this;
-    clearTimeout(self.composerTimer);
-    self.composerTimer = setTimeout(self.saveComposer, 1000);
-    var target = e === true ? e : e && e.target;
-    if (target) {
-      if (target === true || target.nodeName === 'SELECT') {
-        var method = findDOMNode(self.refs.method).value;
-        self.setState({ method: method }, self.updatePrettyData);
-      }
-      if (target === true || target.name === 'headers') {
-        clearTimeout(self.typeTimer);
-        self.typeTimer = setTimeout(function () {
-          var headers = findDOMNode(self.refs.headers).value;
-          self.setState({
-            type: getType(util.parseHeaders(headers))
-          });
-        }, 1000);
-      }
-    }
-  },
-  onTypeChange: function (e) {
-    var target = e.target;
-    if (target.nodeName !== 'INPUT') {
-      return;
-    }
-    var type = target.getAttribute('data-type');
-    if (type) {
-      this.setState({ type: type });
-      type = TYPES[type];
-      var elem = findDOMNode(this.refs.headers);
-      var headers = util.parseHeaders(elem.value);
-      Object.keys(headers).forEach(function (name) {
-        if (name.toLowerCase() === 'content-type') {
-          if (type) {
-            var addon = TYPE_CONF_RE.test(headers[name]) ? RegExp['$&'] : '';
-            headers[name] = type + addon;
-            type = null;
-          } else {
-            delete headers[name];
-          }
-        }
-      });
-      if (type) {
-        headers['Content-Type'] = type;
-      }
-      elem.value = util.objectToString(headers);
-      this.updatePrettyData();
-      this.saveComposer();
-    }
-  },
-  addHeader: function () {
-    this.refs.prettyHeaders.onAdd();
-  },
-  addField: function () {
-    this.refs.prettyBody.onAdd();
-  },
-  addUploadFiled: function () {
-    this.refs.uploadBody.onAdd();
-  },
-  onHeaderChange: function (key, newKey) {
-    var refs = this.refs;
-    var headers = refs.prettyHeaders.toString();
-    findDOMNode(refs.headers).value = headers;
-    this.saveComposer();
-    if (
-      key.toLowerCase() === 'content-type' ||
-      (newKey && newKey.toLowerCase() === 'content-type')
-    ) {
-      this.setState({
-        type: getType(util.parseHeaders(headers))
-      });
-    }
-  },
-  onFieldChange: function () {
-    var refs = this.refs;
-    var body = refs.prettyBody.toString();
-    if (body && this.state.isHexText) {
-      body = strToHex(body);
-    }
-    findDOMNode(refs.body).value = body;
-    this.saveComposer();
-  },
-  updateUploadData: function () {
-    var fields = this.refs.uploadBody.getFields();
-    var result = {};
-    var maxLen = MAX_UPLOAD_SIZE;
-    var getValue = function(field) {
-      if (!field.data || field.data.length > maxLen) {
-        return field.value;
-      }
-      maxLen -= field.data.length;
-      return {
-        value: field.value,
-        type: field.type,
-        base64: util.bytesToBase64(field.data)
-      };
-    };
-    fields.forEach(function (field) {
-      var value = result[field.name];
-      if (Array.isArray(value)) {
-        value.push(getValue(field));
-      } else {
-        result[field.name] = value == null ? getValue(field) : [value, getValue(field)];
-      }
-    });
-    storage.set('composerUploadBody', JSON.stringify(result));
-  },
-  onProxyRules: function (e) {
-    var enable = e.target.checked;
-    storage.set('composerProxyRules', enable ? 1 : '');
-    this.setState({ enableProxyRules: enable });
-  },
-  onShowPretty: function (e) {
-    var show = e.target.checked;
-    storage.set('showPretty', show ? 1 : 0);
-    this.setState({ showPretty: show }, this.updatePrettyData);
-  },
-  toggleH2: function (e) {
-    var self = this;
-    if (!dataCenter.supportH2) {
-      win.confirm(
-        'HTTP/2 requires Node.js LTS version v16+. Please upgrade',
-        function (sure) {
-          sure && window.open('https://nodejs.org/');
-          self.setState({});
-        }
-      );
-      return;
-    }
-    var useH2 = e.target.checked;
-    storage.set('useH2InComposer', useH2 ? 1 : '');
-    self.setState({ useH2: useH2 });
-  },
-  hideHistory: function() {
-    if (this.state.showHistory) {
-      this.setState({ showHistory: false });
-    }
-  },
-  toggleHistory: function () {
-    var showHistory = !this.state.showHistory;
-    this.setState({ showHistory: showHistory });
-    showHistory && this.loadHistory();
-    this.hideHints();
-  },
-  setRulesDisable: function (disableComposerRules) {
-    storage.set('disableComposerRules', disableComposerRules ? 1 : 0);
-    this.setState({ disableComposerRules: disableComposerRules });
-  },
-  onDisableChange: function (e) {
-    this.setRulesDisable(!e.target.checked);
-  },
-  enableRules: function () {
-    if (this.state.disableComposerRules) {
-      this.setRulesDisable(false);
-    }
-  },
-  handeHistoryReplay: function(item, repeatTimes) {
-    this._selectedItem = item;
-    if (repeatTimes) {
-      this.showRepeatTimes(true);
-    } else {
-      this.onReplay();
-    }
-  },
-  handleHistoryEdit: function(item) {
-    this.onCompose(item);
-    this.hideHistory();
-  },
-  showRepeatTimes: function(isReplay) {
-    var self = this;
-    self.refs.setRepeatTimes.show();
-    self._isReplay = isReplay;
-    findDOMNode(self.refs.repeatBtn).innerHTML = isReplay ? 'Replay' : 'Send';
-    setTimeout(function () {
-      var input = findDOMNode(self.refs.repeatTimes);
-      input.select();
-      input.focus();
-    }, 300);
-  },
-  execute: function (e, times) {
-    times = times > 0 ? Math.min(MAX_REPEAT_TIMES, times) : undefined;
-    if (e && !times && e.target.nodeName === 'INPUT' && e.keyCode !== 13) {
-      return;
-    }
-    if (e && e.shiftKey) {
-      return this.showRepeatTimes();
-    }
-    var refs = this.refs;
-    var url = findDOMNode(refs.url).value.trim();
-    if (!url || this.state.pending) {
-      return;
-    }
-    this.onComposerChange();
-    this.setState({ tabName: 'Request' });
-    var disableComposerRules =
-      dataCenter.isStrictMode() || this.state.disableComposerRules;
-    var rules = disableComposerRules ? null : this.state.rules;
-    var headersStr = findDOMNode(refs.headers).value;
-    var headers = headersStr;
-    if (typeof rules === 'string' && (rules = rules.trim())) {
-      var obj = util.parseJSON(headers);
-      var result = [];
-      var customRules;
-      rules = [rules];
-      if (obj) {
-        Object.keys(obj).forEach(function (key) {
-          if (key.toLowerCase() === RULES_HEADER) {
-            var value = obj[key];
-            try {
-              value =
-                typeof value === 'string' ? decodeURIComponent(value) : '';
-            } catch (e) {}
-            value && rules.push(value);
-            delete obj[key];
-          }
-        });
-        customRules = escapeRules(rules);
-        if (customRules) {
-          obj[RULES_HEADER] = customRules;
-        }
-        headers = JSON.stringify(obj);
-      } else {
-        headers.split(/\r\n|\r|\n/).forEach(function (line) {
-          var index = line.indexOf(': ');
-          if (index === -1) {
-            index = line.indexOf(':');
-          }
-          var key = index === -1 ? line : line.substring(0, index);
-          key = key.toLowerCase();
-          if (key === RULES_HEADER) {
-            var value = line.substring(index + 1).trim();
-            try {
-              value = decodeURIComponent(value);
-            } catch (e) {}
-            rules.push(value);
-          } else {
-            result.push(line);
-          }
-        });
-        customRules = escapeRules(rules);
-        if (customRules) {
-          result.push(RULES_HEADER + ': ' + customRules);
-        }
-        headers = result.join('\n');
-      }
-    }
-    var self = this;
-    var method = self.getMethod();
-    var body, base64, isHexText;
-    if (self.localFileBase64 != null) {
-      if (hasReqBody(method, url, headersStr)) {
-        base64 = self.localFileBase64;
-      }
-      self.localFileBase64 = null;
-    } else if (!self.state.disableBody && hasReqBody(method, url, headersStr)) {
-      if (self.state.type === 'upload') {
-        var uploadData = util.getMultiBody(this.refs.uploadBody.getFields());
-        var boundary = uploadData.boundary;
-        var ctnLen = uploadData.length;
-        base64 = uploadData.base64;
-        var obj2 = util.parseJSON(headers);
-        var type;
-        if (obj2) {
-          Object.keys(obj2).forEach(function (key) {
-            key = key.toLowerCase();
-            if (key === 'content-type') {
-              type = type || obj2[key];
-              delete obj2[key];
-            } else if (key === 'content-length') {
-              delete obj2[key];
-            }
-          });
-          obj2['Content-Type'] = getUploadType(type, boundary);
-          obj2['Content-Length'] = ctnLen;
-          headers = JSON.stringify(obj2);
-        } else {
-          var list = [];
-          headers.split(/\r\n|\r|\n/).forEach(function (line) {
-            var index = line.indexOf(': ');
-            if (index === -1) {
-              index = line.indexOf(':');
-            }
-            var key = index === -1 ? line : line.substring(0, index);
-            key = key.toLowerCase();
-            if (key === 'content-type') {
-              type = type || line.substring(index + 1).trim();
-            } else if (key !== 'content-length') {
-              list.push(line);
-            }
-          });
-          list.push('Content-Type: ' + getUploadType(type, boundary));
-          list.push('Content-Length: ' + ctnLen);
-          headers = list.join('\n');
-        }
-      } else {
-        body = findDOMNode(refs.body).value;
-        isHexText = this.state.isHexText;
-        if (isHexText) {
-          base64 = util.getBase64FromHexText(body);
-          body = undefined;
-        } else if (body && this.state.isCRLF) {
-          body = replaceCRLF(body);
-        }
-      }
-    }
-    this.sendRequest({
-      useH2: this.state.useH2 ? 1 : '',
-      needResponse: true,
-      url: url.replace(/^\/\//, ''),
-      headers: headers,
-      method: method,
-      body: body,
-      base64: base64,
-      repeatCount: times,
-      isHexText: isHexText,
-      enableProxyRules: this.state.enableProxyRules
-    });
-  },
-  handleBody: function(res) {
-    var self = this;
-    var reqId = res && res.reqId;
-    var preReqId = self._curDataId;
-    preReqId && dataCenter.offComposeData(preReqId);
-    self._curDataId = reqId;
-    if (!reqId) {
-      return;
-    }
-    var body;
-    dataCenter.onComposeData(reqId, function(base64) {
-      if (!base64) {
-        return;
-      }
-      var result = self.state.result;
-      var res = result && result.res;
-      if (res) {
-        body = util.joinBase64(body, base64);
-        var data = {};
-        Object.keys(res).forEach(function(key) {
-          data[key] = res[key];
-        });
-        data.base64 = body;
-        result.res = data;
-        self.setState({});
-      }
-      if (body.length > MAX_RES_SIZE) {
-        dataCenter.offComposeData(reqId);
-      }
-    });
-  },
-  handleFrames: function(res) {
+    storage.set('useCRLBody', state.isCRLF ? 1 : '');
+    storage.set('composerProxyRules', state.enableProxyRules ? 1 : '');
+  }
+
+  function handleFrames(res) {
     var headers = res && res.headers;
     var id = headers && headers['x-whistle-req-id'];
     var isFrames = headers && headers['x-whistle-frames-mode'] === '1';
     dataCenter.curComposerReqId = id;
-    if (!id || !isFrames) {
-      dataCenter.setComposerItem();
-      this.setState({ reqData: null });
-      return;
-    }
-    var reqData = {
-      id: id,
-      frames: []
-    };
+    if (!id || !isFrames) { dataCenter.setComposerItem(); setState(function(s) { return Object.assign({}, s, { reqData: null }); }); return; }
+    var reqData = { id: id, frames: [] };
     dataCenter.setComposerItem(reqData);
-    this.setState({ reqData: reqData });
+    setState(function(s) { return Object.assign({}, s, { reqData: reqData }); });
     return true;
-  },
-  sendRequest: function(params) {
-    var self = this;
-    var index = (self._reqIndex || 0) + 1;
-    self._reqIndex = index;
+  }
+
+  function sendRequest(params) {
+    var index = (_reqIndexRef.current || 0) + 1;
+    _reqIndexRef.current = index;
     if (params.needResponse) {
-      clearTimeout(self.comTimer);
-      self.comTimer = setTimeout(function () {
-        self.setState({ pending: false });
-      }, 5000);
+      clearTimeout(comTimerRef.current);
+      comTimerRef.current = setTimeout(function() { setState(function(s) { return Object.assign({}, s, { pending: false }); }); }, 5000);
     }
     events.trigger('enableRecord');
-    self.handleFrames();
-    dataCenter.composeInner(params, function (data, xhr, em) {
-      if (!params.needResponse || self._reqIndex !== index) {
-        return;
-      }
-      clearTimeout(self.comTimer);
-      var state = {
-        pending: false,
-        tabName: 'Response'
-      };
+    handleFrames();
+    dataCenter.composeInner(params, function(data, xhr, em) {
+      if (!params.needResponse || _reqIndexRef.current !== index) return;
+      clearTimeout(comTimerRef.current);
+      var newState = { pending: false, tabName: 'Response' };
       var res = data && data.res;
-      if (self.handleFrames(res)) {
-        data.frames = [];
-        data.inComposer = true;
-      }
+      if (handleFrames(res)) { data.frames = []; data.inComposer = true; }
       var reqId;
-      self.handleBody(res);
+      handleBody(res);
       if (!data || data.ec !== 0) {
         var status = xhr && xhr.status;
-        if (status) {
-          em = status;
-          util.showSystemError(xhr);
-        } else if (!em || typeof em !== 'string' || em === 'error') {
-          em = 'Please check the proxy settings or whether whistle has been started';
-        }
-        state.result = { url: params.url, req: '', res: { statusCode: em } };
+        if (status) { em = status; util.showSystemError(xhr); }
+        else if (!em || typeof em !== 'string' || em === 'error') em = 'Please check the proxy settings or whether whistle has been started';
+        newState.result = { url: params.url, req: '', res: { statusCode: em } };
       } else {
         if (res) {
           reqId = res.headers && res.headers['x-whistle-req-id'];
-          res.rawHeaders = dataCenter.getRawHeaders(
-              res.headers,
-              res.rawHeaderNames
-            );
-          res.rawTrailers = dataCenter.getRawHeaders(
-              res.trailers,
-              res.rawTrailerNames
-            );
-        } else {
-          data.res = { statusCode: 200 };
-        }
-        data.url = params.url;
-        data.req = '';
-        state.result = data;
+          res.rawHeaders = dataCenter.getRawHeaders(res.headers, res.rawHeaderNames);
+          res.rawTrailers = dataCenter.getRawHeaders(res.trailers, res.rawTrailerNames);
+        } else { data.res = { statusCode: 200 }; }
+        data.url = params.url; data.req = ''; newState.result = data;
       }
-      state.reqId = reqId;
-      self.setState(state);
+      newState.reqId = reqId;
+      setState(function(s) { return Object.assign({}, s, newState); });
     });
-    params.date = Date.now();
-    params.body = params.body || '';
-    params.needResponse && this.addHistory(params);
+    params.date = Date.now(); params.body = params.body || '';
+    if (params.needResponse) addHistory(params);
     events.trigger('autoRefreshNetwork');
-    self.setState({ result: '', pending: params.needResponse, composerTime: null });
-  },
-  selectAll: function (e) {
-    e.target.select();
-    this.showHints();
-  },
-  saveRules: function () {
-    var rules = findDOMNode(this.refs.composerRules).value;
-    this.state.rules = rules;
-    storage.set('composerRules', rules);
-    this.setState({});
-  },
-  formatJSON: function () {
-    var body = findDOMNode(this.refs.body);
-    if (!body.value.trim()) {
-      return;
-    }
-    var data = util.parseRawJson(body.value);
-    if (data) {
-      body.value = JSON.stringify(data, null, '  ');
-      this.saveComposer();
-    }
-  },
-  inspectJSON: function() {
-    var body = findDOMNode(this.refs.body).value;
-    events.trigger('showJsonViewDialog', body.trim());
-  },
-  onRulesChange: function () {
-    clearTimeout(this.rulesTimer);
-    this.rulesTimer = setTimeout(this.saveRules, 600);
-  },
-  onKeyDown: function (e) {
-    if (e.ctrlKey || e.metaKey) {
-      if (e.keyCode == 68) {
-        e.target.value = '';
-        e.preventDefault();
-        e.stopPropagation();
-      } else if (e.keyCode == 88) {
-        e.stopPropagation();
+    setState(function(s) { return Object.assign({}, s, { result: '', pending: params.needResponse, composerTime: null }); });
+  }
+
+  function handleBody(res) {
+    var reqId = res && res.reqId;
+    var preReqId = _curDataIdRef.current;
+    if (preReqId) dataCenter.offComposeData(preReqId);
+    _curDataIdRef.current = reqId;
+    if (!reqId) return;
+    var body;
+    dataCenter.onComposeData(reqId, function(base64) {
+      if (!base64) return;
+      var result = resultRef.current;
+      var res = result && result.res;
+      if (res) {
+        body = util.joinBase64(body, base64);
+        var data = {};
+        Object.keys(res).forEach(function(key) { data[key] = res[key]; });
+        data.base64 = body; result.res = data;
+        setState(function(s) { return Object.assign({}, s); });
+      }
+      if (body && body.length > MAX_RES_SIZE) dataCenter.offComposeData(reqId);
+    });
+  }
+
+  function execute(e, times) {
+    times = times > 0 ? Math.min(MAX_REPEAT_TIMES, times) : undefined;
+    if (e && !times && e.target.nodeName === 'INPUT' && e.keyCode !== 13) return;
+    if (e && e.shiftKey) return showRepeatTimes();
+    var url = urlRef.current && urlRef.current.value.trim();
+    if (!url || state.pending) return;
+    onComposerChange();
+    setState(function(s) { return Object.assign({}, s, { tabName: 'Request' }); });
+    var disableComposerRules = dataCenter.isStrictMode() || state.disableComposerRules;
+    var rules = disableComposerRules ? null : state.rules;
+    var headersStr = headersRef.current && headersRef.current.value || '';
+    var headers = headersStr;
+    if (typeof rules === 'string' && (rules = rules.trim())) {
+      var obj = util.parseJSON(headers); var result = []; var customRules; rules = [rules];
+      if (obj) {
+        Object.keys(obj).forEach(function(key) {
+          if (key.toLowerCase() === RULES_HEADER) {
+            var value = obj[key];
+            try { value = typeof value === 'string' ? decodeURIComponent(value) : ''; } catch (e) {}
+            value && rules.push(value); delete obj[key];
+          }
+        });
+        customRules = escapeRules(rules);
+        if (customRules) obj[RULES_HEADER] = customRules;
+        headers = JSON.stringify(obj);
+      } else {
+        headers.split(/\r\n|\r|\n/).forEach(function(line) {
+          var index = line.indexOf(': '); if (index === -1) index = line.indexOf(':');
+          var key = index === -1 ? line : line.substring(0, index); key = key.toLowerCase();
+          if (key === RULES_HEADER) {
+            var value = line.substring(index + 1).trim();
+            try { value = decodeURIComponent(value); } catch (e) {}
+            rules.push(value);
+          } else { result.push(line); }
+        });
+        customRules = escapeRules(rules);
+        if (customRules) result.push(RULES_HEADER + ': ' + customRules);
+        headers = result.join('\n');
       }
     }
-  },
-  formatHeaders: function(e) {
-    util.handleTab(e);
-    this.onKeyDown(e);
-  },
-  onFormat: function(e) {
-    util.handleFormat(e, this.formatJSON);
-    util.handleTab(e);
-    this.onKeyDown(e);
-  },
-  showCookiesDialog: function() {
-    var self = this;
-    var url = findDOMNode(self.refs.url).value;
+    var method = methodRef.current && methodRef.current.value || state.method || 'GET';
+    var body, base64, isHexText;
+    if (localFileBase64Ref.current != null) {
+      if (hasReqBody(method, url, headersStr)) base64 = localFileBase64Ref.current;
+      localFileBase64Ref.current = null;
+    } else if (!state.disableBody && hasReqBody(method, url, headersStr)) {
+      if (state.type === 'upload') {
+        var uploadData = util.getMultiBody(uploadBodyRef.current && uploadBodyRef.current.getFields());
+        var boundary = uploadData.boundary, ctnLen = uploadData.length; base64 = uploadData.base64;
+        var obj2 = util.parseJSON(headers), type;
+        if (obj2) {
+          Object.keys(obj2).forEach(function(key) {
+            key = key.toLowerCase();
+            if (key === 'content-type') { type = type || obj2[key]; delete obj2[key]; }
+            else if (key === 'content-length') delete obj2[key];
+          });
+          obj2['Content-Type'] = getUploadType(type, boundary); obj2['Content-Length'] = ctnLen; headers = JSON.stringify(obj2);
+        } else {
+          var list = [];
+          headers.split(/\r\n|\r|\n/).forEach(function(line) {
+            var index = line.indexOf(': '); if (index === -1) index = line.indexOf(':');
+            var key = index === -1 ? line : line.substring(0, index); key = key.toLowerCase();
+            if (key === 'content-type') type = type || line.substring(index + 1).trim();
+            else if (key !== 'content-length') list.push(line);
+          });
+          list.push('Content-Type: ' + getUploadType(type, boundary)); list.push('Content-Length: ' + ctnLen); headers = list.join('\n');
+        }
+      } else {
+        body = bodyRef.current && bodyRef.current.value;
+        isHexText = state.isHexText;
+        if (isHexText) { base64 = util.getBase64FromHexText(body); body = undefined; }
+        else if (body && state.isCRLF) body = replaceCRLF(body);
+      }
+    }
+    sendRequest({ useH2: state.useH2 ? 1 : '', needResponse: true, url: url.replace(/^\/\//, ''), headers: headers, method: method, body: body, base64: base64, repeatCount: times, isHexText: isHexText, enableProxyRules: state.enableProxyRules });
+  }
+
+  function onComposerChange(e) {
+    clearTimeout(composerTimerRef.current);
+    composerTimerRef.current = setTimeout(saveComposer, 1000);
+    var target = e === true ? e : e && e.target;
+    if (target) {
+      if (target === true || target.nodeName === 'SELECT') {
+        var method = methodRef.current && methodRef.current.value;
+        setState(function(s) { return Object.assign({}, s, { method: method }); }, updatePrettyData);
+      }
+      if (target === true || target.name === 'headers') {
+        clearTimeout(typeTimerRef.current);
+        typeTimerRef.current = setTimeout(function() {
+          var headers = headersRef.current && headersRef.current.value;
+          setState(function(s) { return Object.assign({}, s, { type: getType(util.parseHeaders(headers)) }); });
+        }, 1000);
+      }
+    }
+  }
+
+  function onUrlChange(e) { onComposerChange(e); clearTimeout(_urlTimerRef.current); _urlTimerRef.current = setTimeout(showHints, 300); }
+  function handleUrlKeyUp(e) { if (e.keyCode === 27) hideHints(); }
+  function selectAll(e) { e.target.select(); showHints(); }
+  function onUrlKeyDown(e) {
+    var elem;
+    if (e.keyCode === 38) {
+      elem = hintElemRef.current && hintElemRef.current.find('.w-active');
+      if (!state.showHints) showHints();
+      if (elem && elem.length) { elem.removeClass('w-active'); elem = elem.prev('li').addClass('w-active'); }
+      if (!elem || !elem.length) elem = hintElemRef.current && hintElemRef.current.find('li:last').addClass('w-active');
+      if (elem && elem.length) util.ensureVisible(elem, hintElemRef.current);
+      e.preventDefault();
+    } else if (e.keyCode === 40) {
+      elem = hintElemRef.current && hintElemRef.current.find('.w-active');
+      if (!state.showHints) showHints();
+      if (elem && elem.length) { elem.removeClass('w-active'); elem = elem.next('li').addClass('w-active'); }
+      if (!elem || !elem.length) elem = hintElemRef.current && hintElemRef.current.find('li:first').addClass('w-active');
+      if (elem && elem.length) util.ensureVisible(elem, hintElemRef.current);
+      e.preventDefault();
+    } else if (e.keyCode === 13) {
+      elem = hintElemRef.current && hintElemRef.current.find('.w-active');
+      var value = elem && elem.attr('title');
+      if (value) setUrl(value);
+      execute();
+    } else {
+      var curUrl = e.target.value;
+      onKeyDown(e);
+      if (curUrl && !e.target.value) { showHints(); setUrl(); }
+    }
+  }
+
+  function setUrl(value) { if (urlRef.current) urlRef.current.value = value || ''; hideHints(); onComposerChange(); }
+  function clickHints(e) { var value = e.target.title; if (value) setUrl(value); }
+  function showHints() {
+    var list = historyUrlsRef.current;
+    if (!list || !list.length) { setState(function(s) { return Object.assign({}, s, { showHints: true }); }); loadHistory(); return; }
+    var curUrl = urlRef.current && urlRef.current.value.trim() || '';
+    var keyword = curUrl.toLowerCase();
+    var urlHints = keyword ? list.filter(function(url) { return url.toLowerCase().indexOf(keyword) !== -1; }) : list;
+    if (urlHints.length === 1 && curUrl === urlHints[0]) urlHints = null;
+    setState(function(s) { return Object.assign({}, s, { showHints: true, urlHints: urlHints }); });
+  }
+  function hideHints() {
+    if (state.showHints && hintsRef.current) $(hintsRef.current).find('.w-active').removeClass('w-active');
+    setState(function(s) { return Object.assign({}, s, { showHints: false }); });
+  }
+
+  function loadHistory() {
+    if (state.loading === 2) return;
+    setState(function(s) { return Object.assign({}, s, { loading: 2 }); });
+    dataCenter.getHistory(function(data) {
+      if (Array.isArray(data)) {
+        setState(function(s) { return Object.assign({}, s, { loading: 0, historyData: formatHistory(data) }); });
+        return;
+      }
+      setTimeout(loadHistory, 6000);
+    });
+  }
+
+  function formatHistory(data) {
+    var result = [], histroyUrls = [], groupList = [], map = {}, hasSelected;
+    data.forEach(function(item) {
+      if (!item.url || typeof item.url !== 'string') return;
+      if (histroyUrls.indexOf(item.url) === -1) histroyUrls.push(item.url);
+      var opts = util.parseUrl(item.url), host = opts ? opts.host : '';
+      var group = map[host];
+      if (!group) { group = { title: host, list: [] }; groupList.push(group); map[host] = group; }
+      if (item.selected) { if (hasSelected) item.selected = false; else hasSelected = true; }
+      group.list.push(item);
+      item.path = opts ? opts.path : item.url;
+      item.protocol = /^([\w.-]+):\/\//i.test(item.url) ? RegExp.$1.toUpperCase() : 'HTTP';
+      item.body = item.body || ''; result.push(item);
+    });
+    if (!hasSelected && result[0]) result[0].selected = true;
+    result._groupList = groupList.reduce(function(list, group) { list.push({ title: group.title }); group.list.forEach(function(item) { list.push(item); }); return list; }, []);
+    historyUrlsRef.current = histroyUrls;
+    if (state.showHints) showHints();
+    return result;
+  }
+
+  function addHistory(params) {
+    var historyData = state.historyData.slice();
+    params.date = Date.now();
+    for (var i = 0, len = historyData.length; i < len; i++) {
+      var item = historyData[i];
+      if (item.url === params.url && item.method === params.method && item.headers === params.headers && item.body === params.body) {
+        params.selected = item.selected; historyData.splice(i, 1); break;
+      }
+    }
+    historyData.unshift(params);
+    var overflow = historyData.length - MAX_COUNT;
+    if (overflow > 0) historyData.splice(MAX_COUNT, overflow);
+    setState(function(s) { return Object.assign({}, s, { historyData: formatHistory(historyData) }); });
+  }
+
+  function toggleHistory() { var showHistory = !state.showHistory; setState(function(s) { return Object.assign({}, s, { showHistory: showHistory }); }); if (showHistory) loadHistory(); hideHints(); }
+  function hideHistory() { if (state.showHistory) setState(function(s) { return Object.assign({}, s, { showHistory: false }); }); }
+
+  function onTabChange(e) { var tabName = e.target.name || 'Request'; if (tabName !== state.tabName) setState(function(s) { return Object.assign({}, s, { tabName: tabName }); }); }
+
+  function onHexTextChange(e) {
+    var isHexText = e.target.checked;
+    storage.set('showHexTextBody', isHexText ? 1 : '');
+    var body = bodyRef.current && bodyRef.current.value;
+    if (body && body.trim()) {
+      if (isHexText) {
+        var isCRLF = state.isCRLF;
+        if (_preBodyRef.current === body && (_isCRLFRef.current === !isCRLF)) { if (bodyRef.current) bodyRef.current.value = _preHexRef.current; }
+        else { if (bodyRef.current) bodyRef.current.value = strToHex(isCRLF ? replaceCRLF(body) : body); }
+      } else {
+        _preBodyRef.current = hexToStr(body); _isCRLFRef.current = state.isCRLF; _preHexRef.current = body;
+        if (bodyRef.current) bodyRef.current.value = _preBodyRef.current;
+      }
+    }
+    setState(function(s) { return Object.assign({}, s, { isHexText: isHexText }); });
+    saveComposer();
+  }
+
+  function onCRLFChange(e) { var isCRLF = e.target.checked; storage.set('useCRLBody', isCRLF ? 1 : ''); setState(function(s) { return Object.assign({}, s, { isCRLF: isCRLF }); }); }
+  function onProxyRules(e) { var enable = e.target.checked; storage.set('composerProxyRules', enable ? 1 : ''); setState(function(s) { return Object.assign({}, s, { enableProxyRules: enable }); }); }
+  function onShowPretty(e) { var show = e.target.checked; storage.set('showPretty', show ? 1 : 0); setState(function(s) { return Object.assign({}, s, { showPretty: show }); }, updatePrettyData); }
+  function toggleH2(e) {
+    if (!dataCenter.supportH2) { win.confirm('HTTP/2 requires Node.js LTS version v16+. Please upgrade', function(sure) { sure && window.open('https://nodejs.org/'); }); return; }
+    var useH2 = e.target.checked; storage.set('useH2InComposer', useH2 ? 1 : '');
+    setState(function(s) { return Object.assign({}, s, { useH2: useH2 }); });
+  }
+  function onBodyStateChange(e) { var disableBody = !e.target.checked; storage.set('disableComposerBody', disableBody ? 1 : ''); setState(function(s) { return Object.assign({}, s, { disableBody: disableBody }); }); }
+  function focusEnableBody() { storage.set('disableComposerBody', ''); setState(function(s) { return Object.assign({}, s, { disableBody: false }); }); }
+  function setRulesDisable(disableComposerRules) { storage.set('disableComposerRules', disableComposerRules ? 1 : 0); setState(function(s) { return Object.assign({}, s, { disableComposerRules: disableComposerRules }); }); }
+  function onDisableChange(e) { setRulesDisable(!e.target.checked); }
+  function enableRules() { if (state.disableComposerRules) setRulesDisable(false); }
+  function onRulesChange() { clearTimeout(rulesTimerRef.current); rulesTimerRef.current = setTimeout(saveRules, 600); }
+  function saveRules() { var rules = composerRulesRef.current && composerRulesRef.current.value; storage.set('composerRules', rules); setState(function(s) { return Object.assign({}, s, { rules: rules }); }); }
+  function onTypeChange(e) {
+    var target = e.target; if (target.nodeName !== 'INPUT') return;
+    var type = target.getAttribute('data-type');
+    if (type) {
+      setState(function(s) { return Object.assign({}, s, { type: type }); });
+      type = TYPES[type];
+      var headers = util.parseHeaders(headersRef.current && headersRef.current.value || '');
+      Object.keys(headers).forEach(function(name) {
+        if (name.toLowerCase() === 'content-type') {
+          if (type) { var addon = TYPE_CONF_RE.test(headers[name]) ? RegExp['$&'] : ''; headers[name] = type + addon; type = null; }
+          else delete headers[name];
+        }
+      });
+      if (type) headers['Content-Type'] = type;
+      if (headersRef.current) headersRef.current.value = util.objectToString(headers);
+      updatePrettyData(); saveComposer();
+    }
+  }
+  function addHeader() { if (prettyHeadersRef.current) prettyHeadersRef.current.onAdd(); }
+  function addField() { if (prettyBodyRef.current) prettyBodyRef.current.onAdd(); }
+  function addUploadFiled() { if (uploadBodyRef.current) uploadBodyRef.current.onAdd(); }
+  function onHeaderChange(key, newKey) {
+    var headers = prettyHeadersRef.current && prettyHeadersRef.current.toString();
+    if (headersRef.current) headersRef.current.value = headers;
+    saveComposer();
+    if (key && key.toLowerCase() === 'content-type' || newKey && newKey.toLowerCase() === 'content-type') setState(function(s) { return Object.assign({}, s, { type: getType(util.parseHeaders(headers)) }); });
+  }
+  function onFieldChange() { var body = prettyBodyRef.current && prettyBodyRef.current.toString(); if (body && state.isHexText) body = strToHex(body); if (bodyRef.current) bodyRef.current.value = body; saveComposer(); }
+  function updateUploadData() {
+    var fields = uploadBodyRef.current && uploadBodyRef.current.getFields(); var result = {}; var maxLen = MAX_UPLOAD_SIZE;
+    fields && fields.forEach(function(field) {
+      var value = result[field.name];
+      var getValue = function(f) { if (!f.data || f.data.length > maxLen) return f.value; maxLen -= f.data.length; return { value: f.value, type: f.type, base64: util.bytesToBase64(f.data) }; };
+      if (Array.isArray(value)) value.push(getValue(field)); else result[field.name] = value == null ? getValue(field) : [value, getValue(field)];
+    });
+    storage.set('composerUploadBody', JSON.stringify(result));
+  }
+  function formatJSON() { var body = bodyRef.current; if (!body || !body.value.trim()) return; var data = util.parseRawJson(body.value); if (data) { body.value = JSON.stringify(data, null, '  '); saveComposer(); } }
+  function inspectJSON() { var body = bodyRef.current && bodyRef.current.value; events.trigger('showJsonViewDialog', body.trim()); }
+  function onKeyDown(e) { if (e.ctrlKey || e.metaKey) { if (e.keyCode == 68) { e.target.value = ''; e.preventDefault(); e.stopPropagation(); } else if (e.keyCode == 88) e.stopPropagation(); } }
+  function formatHeaders(e) { util.handleTab(e); onKeyDown(e); }
+  function onFormat(e) { util.handleFormat(e, formatJSON); util.handleTab(e); onKeyDown(e); }
+
+  function showParams() {
+    var url = (urlRef.current && urlRef.current.value || '').replace(/#.*$/, '');
+    var index = url.indexOf('?'); var hasQuery = index !== -1;
+    var params = util.parseQueryString(hasQuery ? url.substring(index + 1) : '', null, null, decodeURIComponent);
+    if (paramsEditorRef.current) paramsEditorRef.current.update(params);
+    setState(function(s) { return Object.assign({}, s, { showParams: true, hasQuery: hasQuery }); });
+  }
+  function hideParams() { if (state.showParams) setState(function(s) { return Object.assign({}, s, { showParams: false }); }); }
+  function toggleParams() { if (state.showParams) hideParams(); else showParams(); }
+  function clearQuery() { win.confirm('Do you confirm the deletion of all params?', function(sure) { if (sure) { if (paramsEditorRef.current) paramsEditorRef.current.clear(); hideParams(); } }); }
+  function addQueryParam() { if (paramsEditorRef.current) paramsEditorRef.current.onAdd(); }
+  function onParamsChange() { var query = paramsEditorRef.current && paramsEditorRef.current.toString(); if (urlRef.current) urlRef.current.value = util.replacQuery(urlRef.current.value, query); saveComposer(); setState(function(s) { return Object.assign({}, s, { hasQuery: !!query }); }); }
+
+  function repeatTimesChange(e) { var count = e.target.value.replace(/^\s*0*|[^\d]+/, ''); var repeatTimes = count.slice(0, 3); if (repeatTimes > MAX_REPEAT_TIMES) repeatTimes = MAX_REPEAT_TIMES; setState(function(s) { return Object.assign({}, s, { repeatTimes: repeatTimes }); }); }
+  function repeatRequest(e) {
+    if (e && e.type !== 'click' && e.keyCode !== 13) return;
+    if (setRepeatTimesRef.current) setRepeatTimesRef.current.hide();
+    if (_isReplayRef.current) onReplay(state.repeatTimes); else execute(null, state.repeatTimes);
+  }
+  function onReplay(times) { if (_selectedItemRef.current) sendRequest(Object.assign({}, _selectedItemRef.current, { repeatCount: times || 1, needResponse: false })); }
+  function showRepeatTimes(isReplay) {
+    _isReplayRef.current = isReplay;
+    if (setRepeatTimesRef.current) setRepeatTimesRef.current.show();
+    if (repeatBtnRef.current) repeatBtnRef.current.innerHTML = isReplay ? 'Replay' : 'Send';
+    setTimeout(function() { var input = repeatTimesRef.current; if (input) { input.select(); input.focus(); } }, 300);
+  }
+  function handeHistoryReplay(item, repeatTimes) { _selectedItemRef.current = item; if (repeatTimes) showRepeatTimes(true); else onReplay(); }
+  function handleHistoryEdit(item) { onCompose(item); hideHistory(); }
+
+  function showCookiesDialog() {
+    var url = urlRef.current && urlRef.current.value;
     var host = util.getHostname(url).toLowerCase();
-    if (!/^[a-z.\d_-]+$/.test(host)) {
-      return message.info('Cookies not found');
-    }
-    if (self._pending) {
-      return;
-    }
-    self._pending = true;
-    dataCenter.getCookies({ domain: host }, function (result, xhr) {
-      self._pending = false;
+    if (!/^[a-z.\d_-]+$/.test(host)) return message.info('Cookies not found');
+    if (_pendingRef.current) return;
+    _pendingRef.current = true;
+    dataCenter.getCookies({ domain: host }, function(result, xhr) {
+      _pendingRef.current = false;
       result = (result && result.cookies) || [];
       var maxCount = 30;
       if (result.length < maxCount) {
@@ -1191,814 +695,211 @@ var Composer = React.createClass({
           var item = list[i];
           if (util.getHostname(item.url) === host) {
             var cookie = item.req.headers.cookie;
-            if (cookie && result.indexOf(cookie) === -1) {
-              result.push(cookie);
-              if (result.length >= maxCount) {
-                break;
-              }
-            }
+            if (cookie && result.indexOf(cookie) === -1) { result.push(cookie); if (result.length >= maxCount) break; }
           }
         }
       }
-      if (!result.length) {
-        return message.info('Cookies not found');
-      }
+      if (!result.length) return message.info('Cookies not found');
       if (result.length < maxCount) {
-        var cookies = self._cacheCookies;
+        var cookies = _cacheCookiesRef.current;
         if (cookies && cookies.domain === host) {
           for (var j = 0, len = cookies.cookies.length; j < len; j++) {
             var c = cookies.cookies[j];
-            if (c && result.indexOf(c) === -1) {
-              result.push(c);
-              if (result.length >= maxCount) {
-                break;
-              }
-            }
+            if (c && result.indexOf(c) === -1) { result.push(c); if (result.length >= maxCount) break; }
           }
         }
       }
-
-      self._cacheCookies = {
-        domain: host,
-        cookies: result
-      };
-      self.refs.cookiesDialog.show(result);
+      _cacheCookiesRef.current = { domain: host, cookies: result };
+      if (cookiesDialogRef.current) cookiesDialogRef.current.show(result);
     });
-  },
-  insertCookie: function(cookie) {
-    var elem = findDOMNode(this.refs.headers);
-    var headers = util.parseHeaders(elem.value);
+  }
+
+  function insertCookie(cookie) {
+    var headers = util.parseHeaders(headersRef.current && headersRef.current.value || '');
     headers.cookie = cookie;
-    elem.value = util.objectToString(headers);
-    if (this.state.showPretty) {
-      this.refs.prettyHeaders.update(headers);
-    }
-    this.saveComposer();
-  },
-  setUrl: function(value) {
-    findDOMNode(this.refs.url).value = value || '';
-    this.hideHints();
-    this.onComposerChange();
-  },
-  clickHints: function(e) {
-    var value = e.target.title;
-    value && this.setUrl(value);
-  },
-  onUrlKeyDown: function(e) {
-    var elem;
-    if (e.keyCode === 38) {
-      // up
-      elem = this.hintElem.find('.w-active');
-      if (!this.state.showHints) {
-        this.showHints();
-      }
-      if (elem.length) {
-        elem.removeClass('w-active');
-        elem = elem.prev('li').addClass('w-active');
-      }
+    if (headersRef.current) headersRef.current.value = util.objectToString(headers);
+    if (state.showPretty && prettyHeadersRef.current) prettyHeadersRef.current.update(headers);
+    saveComposer();
+  }
 
-      if (!elem.length) {
-        elem = this.hintElem.find('li:last');
-        elem.addClass('w-active');
-      }
-      util.ensureVisible(elem, this.hintElem);
-      e.preventDefault();
-    } else if (e.keyCode === 40) {
-      // down
-      elem = this.hintElem.find('.w-active');
-      if (!this.state.showHints) {
-        this.showHints();
-      }
-      if (elem.length) {
-        elem.removeClass('w-active');
-        elem = elem.next('li').addClass('w-active');
-      }
-
-      if (!elem.length) {
-        elem = this.hintElem.find('li:first');
-        elem.addClass('w-active');
-      }
-      util.ensureVisible(elem, this.hintElem);
-      e.preventDefault();
-    } else if (e.keyCode === 13) {
-      elem = this.hintElem.find('.w-active');
-      var value = elem.attr('title');
-      value && this.setUrl(value);
-      this.execute();
-    } else {
-      var curUrl = e.target.value;
-      this.onKeyDown(e);
-      if (curUrl && !e.target.value) {
-        this.showHints();
-        this.setUrl();
-      }
-    }
-  },
-  onTabChange: function (e) {
-    var tabName = e.target.name || 'Request';
-    if (tabName === this.state.tabName) {
-      return;
-    }
-    this.setState({ tabName: tabName });
-  },
-  onContextMenu: function(e) {
+  function onContextMenu(e) {
     e.preventDefault();
     var hideLoadTest = !dataCenter.whistleId;
     var data = util.getMenuPosition(e, 150);
-    SEND_CTX_MENU[2].name = this.state.showHistory ? 'Hide History' : 'Show History';
+    SEND_CTX_MENU[2].name = state.showHistory ? 'Hide History' : 'Show History';
     SEND_CTX_MENU[3].hide = hideLoadTest;
-    data.list = SEND_CTX_MENU;
-    data.className = 'w-ctx-sub-menu-left';
-    this.refs.contextMenu.show(data);
-    this.hideHints();
-  },
-  showHints: function() {
-    var list = this._histroyUrls;
-    if (!list || !list.length) {
-      this.state.showHints = true;
-      return this.loadHistory();
-    }
-    var curUrl = findDOMNode(this.refs.url).value.trim();
-    var keyword = curUrl.toLowerCase();
-    var urlHints = keyword ? list.filter(function(url) {
-      return url.toLowerCase().indexOf(keyword) !== -1;
-    }) : list;
-    if (urlHints.length === 1 && curUrl === urlHints[0]) {
-      urlHints = null;
-    }
-    this.setState({ showHints: true, urlHints: urlHints });
-  },
-  hideHints: function() {
-    if (this.state.showHints) {
-      $(this.refs.hints).find('.w-active').removeClass('w-active');
-    }
-    this.setState({ showHints: false });
-  },
-  showParams: function() {
-    var url = findDOMNode(this.refs.url).value.replace(/#.*$/, '');
-    var index = url.indexOf('?');
-    var hasQuery = index !== -1;
-    var query = hasQuery ? url.substring(index + 1) : '';
-    var params = util.parseQueryString(query, null, null, decodeURIComponent);
-    this.refs.paramsEditor.update(params);
-    if (this.state.showParams) {
-      this.setState({ hasQuery: hasQuery });
-    } else {
-      this.setState({ showParams: true, hasQuery: hasQuery });
-    }
-  },
-  hideParams: function() {
-    if (this.state.showParams) {
-      this.setState({ showParams: false });
-    }
-  },
-  toggleParams: function() {
-    if (this.state.showParams) {
-      this.hideParams();
-    } else {
-      this.showParams();
-    }
-  },
-  clearQuery: function() {
-    var self = this;
-    win.confirm('Do you confirm the deletion of all params?', function(sure) {
-      if (sure) {
-        self.refs.paramsEditor.clear();
-        self.hideParams();
-      }
-    });
-  },
-  addQueryParam: function() {
-    this.refs.paramsEditor.onAdd();
-  },
-  onParamsChange: function () {
-    var query = this.refs.paramsEditor.toString();
-    var elem = findDOMNode(this.refs.url);
-    elem.value = util.replacQuery(elem.value, query);
-    this.saveComposer();
-    this.setState({ hasQuery: !!query });
-  },
-  onClickContextMenu: function (action) {
+    data.list = SEND_CTX_MENU; data.className = 'w-ctx-sub-menu-left';
+    if (contextMenuRef.current) contextMenuRef.current.show(data);
+    hideHints();
+  }
+  function onClickContextMenu(action) {
     switch (action) {
-    case 'Replay Times':
-      return this.showRepeatTimes();
-    case 'history':
-      return this.toggleHistory();
-    case 'file':
-      return this.uploadFile();
-    case 'Export':
-      return this.export();
-    case 'createApiTest':
-      return util.showService('createApiTest');
-    case 'copyAsScript':
-      return util.showService('copyAsScript');
+      case 'Replay Times': return showRepeatTimes();
+      case 'history': return toggleHistory();
+      case 'file': return uploadFile();
+      case 'Export': return exportData();
+      case 'createApiTest': return util.showService('createApiTest');
+      case 'copyAsScript': return util.showService('copyAsScript');
     }
-  },
-  uploadFile: function() {
-    if (!this.reading) {
-      findDOMNode(this.refs.readLocalFile).click();
-    }
-  },
-  readLocalFile: function () {
-    var form = new FormData(findDOMNode(this.refs.readLocalFileForm));
-    var file = form.get('localFile');
-    if (file.size > MAX_FILE_SIZE) {
-      return win.alert('Maximum file size: 20MB');
-    }
-    var self = this;
-    self.reading = true;
-    util.readFile(file, function (data) {
-      self.reading = false;
-      self.localFileBase64 = util.bytesToBase64(data);
-      self.execute();
-    });
-    findDOMNode(this.refs.readLocalFile).value = '';
-  },
-  import: function(e) {
-    events.trigger('showImportDialog', 'composer');
-  },
-  copyAsCURL: function() {
-    var state = this.state;
-    var body = findDOMNode(this.refs.body).value;
+  }
+
+  function uploadFile() { if (!resultRef.current) { if (readLocalFileRef.current) readLocalFileRef.current.click(); } }
+  function readLocalFile() {
+    var file = new FormData(readLocalFileFormRef.current).get('localFile');
+    if (file.size > MAX_FILE_SIZE) return win.alert('Maximum file size: 20MB');
+    resultRef.current = true;
+    util.readFile(file, function(data) { resultRef.current = false; localFileBase64Ref.current = util.bytesToBase64(data); execute(); });
+    if (readLocalFileRef.current) readLocalFileRef.current.value = '';
+  }
+
+  function importFile() { events.trigger('showImportDialog', 'composer'); }
+  function copyAsCURL() {
+    var body = bodyRef.current && bodyRef.current.value || '';
     var base64 = '';
-    if (state.isHexText) {
-      base64 = util.getBase64FromHexText(body);
-      body = '';
-    }
-    var text = util.asCURL({
-      url: state.url || '',
-      req: {
-        method: state.method,
-        headers: util.parseHeaders(state.headers),
-        base64: base64,
-        body: body
-      }
-    });
+    if (state.isHexText) { base64 = util.getBase64FromHexText(body); body = ''; }
+    var text = util.asCURL({ url: state.url || '', req: { method: state.method, headers: util.parseHeaders(state.headers), base64: base64, body: body } });
     util.copyText(text, true);
-  },
-  export: function() {
-    var data = this.getComposerData();
-    var state = this.state;
-    data.disableBody = state.disableBody;
-    data.rules = state.rules;
-    data.disableComposerRules = state.disableComposerRules;
-    data.isHexText = state.isHexText;
-    data.isCRLF = state.isCRLF;
-    data.type = 'setComposerData';
+  }
+  function exportData() {
+    var data = getComposerData();
+    data.disableBody = state.disableBody; data.rules = state.rules; data.disableComposerRules = state.disableComposerRules;
+    data.isHexText = state.isHexText; data.isCRLF = state.isCRLF; data.type = 'setComposerData';
     data.enableProxyRules = state.enableProxyRules;
     events.trigger('showExportDialog', ['composer', data]);
-  },
-  onBodyStateChange: function (e) {
-    var disableBody = !e.target.checked;
-    this.setState({ disableBody: disableBody });
-    storage.set('disableComposerBody', disableBody ? 1 : '');
-  },
-  focusEnableBody: function () {
-    this.setState({ disableBody: false });
-    storage.set('disableComposerBody', '');
-  },
-  shakeMethod: function() {
-    if (!this.hasBody) {
-      util.shakeElem($(findDOMNode(this.refs.method)));
-    }
-  },
-  render: function () {
-    var self = this;
-    var state = self.state;
-    var type = state.type;
-    var rules = state.rules;
-    var showPretty = state.showPretty;
-    var useH2 = state.useH2;
-    var pending = state.pending;
-    var result = state.result || '';
-    var tabName = state.tabName;
-    var showParams = state.showParams;
-    var showRequest = tabName === 'Request';
-    var showResponse = tabName === 'Response';
-    var showFrames = tabName === 'Frames';
-    var statusCode = result ? result.res && result.res.statusCode : '';
-    var isForm = type === 'form';
-    var method = state.method;
-    var hasBody = hasReqBody(method, state.url, state.headers);
-    var showPrettyBody = showPretty && isForm && hasBody;
-    var showUpload = type === 'upload' && hasBody;
-    var isStrictMode = dataCenter.isStrictMode();
-    var disableComposerRules = isStrictMode || state.disableComposerRules;
-    var isHexText = state.isHexText;
-    var isCRLF = state.isCRLF;
-    var disableBody = state.disableBody;
-    var lockBody = pending || disableBody || !hasBody;
-    var showHistory = state.showHistory;
-    var urlHints = state.urlHints;
-    var hasQuery = state.hasQuery;
-    var enableProxyRules = state.enableProxyRules;
-    var reqData = state.reqData;
-    var tips = hasBody ? null : method + ' method is not allowed to have a request body';
-    var composerTime = state.composerTime;
-    var resProps = {
-      'Status Code': statusCode == null ? 'aborted' : statusCode,
-      'Total Duration': getComposerTime(composerTime)
-    };
-
-    self.hasBody = hasBody;
-
-    return (
-      <div
-        className={
-          'fill box w-detail-ctn w-detail-com' +
-          (showHistory ? ' w-show-history' : '') +
-          (util.getBool(self.props.hide) ? ' hide' : '')
-        }
-      >
-        <div className="fill v-box">
-          <div className="w-com-url box">
-            <Icon name="dashboard" className="w-com-history-btn"
-              title={(showHistory ? 'Hide' : 'Show') + ' history list'}
-              onClick={this.toggleHistory}
-            />
-            <select
-              disabled={pending}
-              value={method}
-              onChange={this.onComposerChange}
-              ref="method"
-              className="form-control w-com-method"
-            >
-              {METHODS.map(function (m) {
-                return <option value={m}>{m}</option>;
-              })}
-            </select>
-            <input
-              readOnly={pending}
-              defaultValue={state.url}
-              onChange={this.onUrlChange}
-              onKeyUp={this.handleUrlKeyUp}
-              onKeyDown={this.onUrlKeyDown}
-              onFocus={this.selectAll}
-              onDoubleClick={this.showHints}
-              onBlur={this.hideHints}
-              ref="url"
-              type="text"
-              maxLength="8192"
-              placeholder="Enter URL"
-              className="fill w-com-input"
-            />
-            <button
-              className="btn btn-default w-com-params"
-              onClick={self.toggleParams}
-            >
-              Params
-            </button>
-            <button
-              disabled={pending}
-              onClick={this.execute}
-              onContextMenu={self.onContextMenu}
-              title={enableProxyRules ? null : 'Whistle Rules IGNORED'}
-              className={'btn w-com-execute btn-' + (enableProxyRules ? 'primary' : 'info')}
-            >
-              <Icon name="send" />
-            </button>
-            <div
-              className="w-filter-hint"
-              style={{ display: state.showHints && urlHints && urlHints.length ? '' : 'none' }}
-              onMouseDown={util.preventBlur}
-            >
-              <div className="w-filter-bar">
-                <a onClick={this.toggleHistory}>
-                  <Icon name="dashboard" />{showHistory ? 'Hide' : 'Show'} history
-                </a>
-                <CloseBtn onClick={self.hideHints} className="w-clear-hints" />
-              </div>
-              <ul ref="hints" onClick={this.clickHints}>
-                {
-                  urlHints ? urlHints.map(function(item) {
-                    return <li title={item}>{item}</li>;
-                  }) : null
-                }
-              </ul>
-            </div>
-          </div>
-          <div
-            className={'w-layer w-com-params-editor v-box' + (showParams ? '' : ' hide')}
-          >
-            <div className="w-filter-bar">
-              <CloseBtn onClick={self.hideParams} className="w-close-params" />
-              <a style={{display: hasQuery ? null : 'none'}} className="w-params-clear-btn" onClick={this.clearQuery}>
-                <Icon name="trash" />Clear
-              </a>
-              <a onClick={this.addQueryParam}>
-                +Param
-              </a>
-            </div>
-            <PropsEditor
-              ref="paramsEditor"
-              onChange={this.onParamsChange}
-              callback={this.execute}
-            />
-          </div>
-          <Divider vertical="true" leftWidth="72">
-            <div
-              ref="rulesCon"
-              onDoubleClick={this.enableRules}
-              title={isStrictMode ? TIPS : undefined}
-              className="v-box fill w-com-rules"
-            >
-              <div className="w-detail-inspectors-title">
-                <label className="w-com-rules-label">
-                  <input
-                    disabled={pending}
-                    onChange={this.onDisableChange}
-                    checked={!state.disableComposerRules}
-                    type="checkbox"
-                  />
-                  Rules
-                </label>
-                <label className="w-com-proxy-rules" title="Whether to use the Rules in Whistle?">
-                  <input
-                    disabled={pending}
-                    type="checkbox"
-                    onChange={this.onProxyRules}
-                    checked={enableProxyRules}
-                  />
-                  Whistle Rules
-                </label>
-                <label className="w-com-use-h2">
-                  <input
-                    disabled={pending}
-                    type="checkbox"
-                    onChange={this.toggleH2}
-                    checked={dataCenter.supportH2 && useH2}
-                  />
-                  HTTP/2
-                </label>
-                <label className={'w-com-enable-body' + (hasBody ? '' : ' w-disabled')} title={tips} onClick={self.shakeMethod}>
-                  <input
-                    disabled={pending || !hasBody}
-                    checked={!disableBody && hasBody}
-                    type="checkbox"
-                    onChange={this.onBodyStateChange}
-                  />
-                  Body
-                </label>
-                <div className="w-com-btns">
-                  <a draggable="false" onClick={self.import}>Import</a>
-                  <a draggable="false" onClick={self.export}>Export</a>
-                  <a draggable="false" onClick={self.copyAsCURL}>AsCURL</a>
-                </div>
-              </div>
-              <textarea
-                readOnly={disableComposerRules || pending}
-                defaultValue={rules}
-                onKeyDown={util.handleTab}
-                ref="composerRules"
-                onChange={this.onRulesChange}
-                onDoubleClick={this.enableRules}
-                style={{
-                  background:
-                    !disableComposerRules && rules ? 'var(--b-filtered)' : undefined
-                }}
-                maxLength="8192"
-                className="fill v-box w-com-rules"
-                placeholder="Enter rules (Higher priority than Whistle Rules)"
-              />
-            </div>
-            <div className="v-box fill">
-              <div className="w-detail-inspectors-title w-com-tabs">
-                <button
-                  onClick={this.onTabChange}
-                  name="Request"
-                  className={getTabClass(showRequest)}
-                >
-                  <Icon name="edit" />
-                  Request
-                </button>
-                <button
-                  title={result.url}
-                  onClick={this.onTabChange}
-                  name="Response"
-                  style={{fontWeight: 'normal'}}
-                  className={getTabClass(showResponse)}
-                >
-                  <Icon name="arrow-left" />
-                  Response
-                </button>
-                <button
-                  title={result.url}
-                  id="whistleComposerFrames"
-                  onClick={this.onTabChange}
-                  name="Frames"
-                  style={{fontWeight: 'normal'}}
-                  className={getTabClass(showFrames)}
-                >
-                  <Icon name="menu-hamburger" />
-                  Frames
-                </button>
-              </div>
-              <Divider hide={!showRequest} vertical="true">
-                <div className="fill v-box w-com-headers">
-                  <div
-                    className="w-com-bar"
-                    onChange={this.onTypeChange}
-                  >
-                    <label>
-                      <input
-                        onChange={this.onShowPretty}
-                        type="checkbox"
-                        checked={showPretty}
-                      />
-                      Pretty
-                    </label>
-                    <label className="w-com-label">Type:</label>
-                    <label>
-                      <input
-                        disabled={pending}
-                        data-type="form"
-                        name="type"
-                        type="radio"
-                        checked={isForm}
-                      />
-                      Form
-                    </label>
-                    <label>
-                      <input
-                        disabled={pending}
-                        data-type="upload"
-                        name="type"
-                        type="radio"
-                        checked={type === 'upload'}
-                      />
-                      Upload
-                    </label>
-                    <label>
-                      <input
-                        disabled={pending}
-                        data-type="json"
-                        name="type"
-                        type="radio"
-                        checked={type === 'json'}
-                      />
-                      JSON
-                    </label>
-                    <label>
-                      <input
-                        disabled={pending}
-                        data-type="text"
-                        name="type"
-                        type="radio"
-                        checked={type === 'text'}
-                      />
-                      Text
-                    </label>
-                    <label>
-                      <input
-                        data-type="custom"
-                        name="type"
-                        type="radio"
-                        checked={type === 'custom'}
-                      />
-                      Raw
-                    </label>
-                    <div className="flex-1" />
-                    <button
-                      disabled={pending}
-                      className="btn btn-default"
-                      onClick={this.showCookiesDialog}
-                    >
-                      Cookies
-                    </button>
-                    <button
-                      disabled={pending}
-                      className="btn btn-primary"
-                      onClick={this.addHeader}
-                    >
-                      +Header
-                    </button>
-                  </div>
-                  <textarea
-                    readOnly={pending}
-                    defaultValue={state.headers}
-                    onChange={this.onComposerChange}
-                    maxLength={MAX_HEADERS_SIZE}
-                    onKeyDown={this.formatHeaders}
-                    ref="headers"
-                    placeholder="Enter headers"
-                    name="headers"
-                    className={
-                      'fill v-box' + (showPretty ? ' hide' : '')
-                    }
-                  />
-                  <PropsEditor
-                    disabled={pending}
-                    ref="prettyHeaders"
-                    isHeader="1"
-                    hide={!showPretty}
-                    onChange={this.onHeaderChange}
-                    callback={this.execute}
-                  />
-                </div>
-                <div className={'fill v-box w-com-body' + (disableBody ? ' w-com-disable-body' : '')}>
-                  <div className="w-com-bar">
-                    <label className="w-com-label" onClick={self.shakeMethod}>
-                      <input
-                        disabled={pending || !hasBody}
-                        checked={!disableBody && hasBody}
-                        type="checkbox"
-                        onChange={this.onBodyStateChange}
-                      />
-                      Body
-                    </label>
-                    <label
-                      className={
-                        'w-com-hex-text' +
-                        (isHexText ? ' w-checked' : '') +
-                        (showUpload || showPrettyBody ? ' hide' : '')
-                      }
-                      onDoubleClick={this.focusEnableBody}
-                    >
-                      <input
-                        disabled={pending}
-                        checked={isHexText}
-                        type="checkbox"
-                        onChange={this.onHexTextChange}
-                      />
-                      HexText
-                    </label>
-                    <label
-                      className={
-                        'w-com-crlf' +
-                        (isHexText || showPrettyBody || showUpload ? ' hide' : '') +
-                        (isCRLF ? ' w-checked' : '')
-                      }
-                      onDoubleClick={this.focusEnableBody}
-                    >
-                      <input
-                        disabled={pending}
-                        checked={isCRLF}
-                        onChangeCapture={this.onCRLFChange}
-                        type="checkbox"
-                      />
-                      \r\n
-                    </label>
-                    <button
-                      disabled={pending}
-                      className={
-                        'btn btn-default' +
-                        (showPrettyBody || isHexText || showUpload
-                          ? ' hide'
-                          : '')
-                      }
-                      onClick={this.formatJSON}
-                    >
-                      Format
-                    </button>
-                    <button
-                      className={
-                        'btn btn-primary' +
-                        (showPrettyBody || isHexText || showUpload
-                          ? ' hide'
-                          : '')
-                      }
-                      onClick={this.inspectJSON}
-                    >
-                      Inspect
-                    </button>
-                    <button
-                      disabled={lockBody}
-                      className={
-                        'btn btn-primary' +
-                        ((showPrettyBody && !isHexText) || showUpload
-                          ? ''
-                          : ' hide')
-                      }
-                      onClick={
-                        showUpload ? this.addUploadFiled : this.addField
-                      }
-                    >
-                      +Param
-                    </button>
-                  </div>
-                  {tips && <div className="w-record-status" onClick={self.shakeMethod}>{tips}</div>}
-                  <textarea
-                    readOnly={lockBody}
-                    defaultValue={state.body}
-                    onChange={this.onComposerChange}
-                    maxLength={MAX_BODY_SIZE}
-                    onDoubleClick={this.focusEnableBody}
-                    onClick={self.shakeMethod}
-                    style={{ fontFamily: isHexText ? 'monospace' : undefined }}
-                    onKeyDown={this.onFormat}
-                    ref="body"
-                    placeholder={'Enter ' + (isHexText ? 'hex text' : 'body')}
-                    className={
-                      'fill v-box' +
-                      (showPrettyBody  || showUpload
-                        ? ' hide'
-                        : '')
-                    }
-                  />
-                  <PropsEditor
-                    onDoubleClick={this.focusEnableBody}
-                    disabled={lockBody}
-                    ref="prettyBody"
-                    hide={!showPrettyBody || showUpload}
-                    onChange={this.onFieldChange}
-                    callback={this.execute}
-                  />
-                  <PropsEditor
-                    onDoubleClick={this.focusEnableBody}
-                    disabled={lockBody}
-                    ref="uploadBody"
-                    hide={!showUpload}
-                    onChange={this.updateUploadData}
-                    onUpdate={this.updateUploadData}
-                    callback={this.execute}
-                    allowUploadFile
-                  />
-                </div>
-              </Divider>
-              <LazyInit inited={showResponse}>
-                <div
-                  style={{ display: showResponse ? undefined : 'none' }}
-                  className={'w-com-res w-com-res-' + getStatus(statusCode)}
-                >
-                  <button
-                    onClick={this.onTabChange}
-                    name="Request"
-                    className="btn btn-default w-com-back-btn"
-                    title="Back to Request"
-                  >
-                    <Icon name="menu-left" />
-                  </button>
-                  <Properties
-                    modal={resProps}
-                  />
-                  <ViewInspector reqId={state.reqId} />
-                </div>
-              </LazyInit>
-              <LazyInit inited={showResponse}>
-                <ResDetail
-                  inComposer="1"
-                  modal={result}
-                  hide={!showResponse}
-                />
-              </LazyInit>
-              <LazyInit inited={showFrames}>
-                <Frames hide={!showFrames} data={reqData} frames={reqData && reqData.frames} />
-              </LazyInit>
-            </div>
-          </Divider>
-        </div>
-        <ContextMenu onClick={this.onClickContextMenu} ref="contextMenu" />
-        <Dialog ref="setRepeatTimes" wstyle="w-replay-count-dialog">
-          <div className="modal-body">
-            <label>
-              Times:
-              <input
-                ref="repeatTimes"
-                placeholder={'<= ' + MAX_REPEAT_TIMES}
-                onKeyDown={this.repeatRequest}
-                onChange={this.repeatTimesChange}
-                value={state.repeatTimes}
-                className="form-control"
-                maxLength="3"
-              />
-            </label>
-            <button
-              type="button"
-              ref="repeatBtn"
-              onKeyDown={this.repeatRequest}
-              tabIndex="0"
-              onMouseDown={util.preventBlur}
-              className="btn btn-primary"
-              onClick={this.repeatRequest}
-              disabled={!state.repeatTimes}
-            >
-              Send
-            </button>
-          </div>
-        </Dialog>
-        <CookiesDialog onInsert={this.insertCookie} ref="cookiesDialog" />
-        <HistoryData
-          show={showHistory}
-          data={state.historyData}
-          onClose={this.hideHistory}
-          onReplay={this.handeHistoryReplay}
-          onEdit={this.handleHistoryEdit}
-        />
-        <form
-          ref="readLocalFileForm"
-          encType="multipart/form-data"
-          style={{ display: 'none' }}
-        >
-          <input
-            ref="readLocalFile"
-            onChange={this.readLocalFile}
-            type="file"
-            name="localFile"
-          />
-        </form>
-      </div>
-    );
   }
+
+  function shakeMethod() { if (!hasBodyRef.current && methodRef.current) util.shakeElem($(methodRef.current)); }
+
+  var modal = props.modal;
+  var type = state.type, rules = state.rules, showPretty = state.showPretty, useH2 = state.useH2, pending = state.pending;
+  var result = state.result || '', tabName = state.tabName, showParams = state.showParams;
+  var showRequest = tabName === 'Request', showResponse = tabName === 'Response', showFrames = tabName === 'Frames';
+  var statusCode = result ? result.res && result.res.statusCode : '';
+  var isForm = type === 'form', method = state.method, hasBody = hasReqBody(method, state.url, state.headers);
+  var showPrettyBody = showPretty && isForm && hasBody, showUpload = type === 'upload' && hasBody;
+  var isStrictMode = dataCenter.isStrictMode(), disableComposerRules = isStrictMode || state.disableComposerRules;
+  var isHexText = state.isHexText, isCRLF = state.isCRLF, disableBody = state.disableBody;
+  var lockBody = pending || disableBody || !hasBody, showHistory = state.showHistory, urlHints = state.urlHints;
+  var hasQuery = state.hasQuery, enableProxyRules = state.enableProxyRules, reqData = state.reqData;
+  var tips = hasBody ? null : method + ' method is not allowed to have a request body';
+  var composerTime = state.composerTime;
+  var resProps = { 'Status Code': statusCode == null ? 'aborted' : statusCode, 'Total Duration': getComposerTime(composerTime) };
+  hasBodyRef.current = hasBody;
+
+  return (
+    <div className={'fill box w-detail-ctn w-detail-com' + (showHistory ? ' w-show-history' : '') + (util.getBool(props.hide) ? ' hide' : '')}>
+      <div className="fill v-box">
+        <div className="w-com-url box">
+          <Icon name="dashboard" className="w-com-history-btn" title={(showHistory ? 'Hide' : 'Show') + ' history list'} onClick={toggleHistory} />
+          <select disabled={pending} value={method} onChange={onComposerChange} ref={methodRef} className="form-control w-com-method">
+            {METHODS.map(function(m) { return <option value={m}>{m}</option>; })}
+          </select>
+          <input readOnly={pending} defaultValue={state.url} onChange={onUrlChange} onKeyUp={handleUrlKeyUp} onKeyDown={onUrlKeyDown} onFocus={selectAll} onDoubleClick={showHints} onBlur={hideHints} ref={urlRef} type="text" maxLength="8192" placeholder="Enter URL" className="fill w-com-input" />
+          <button className="btn btn-secondary w-com-params" onClick={toggleParams}>Params</button>
+          <button disabled={pending} onClick={execute} onContextMenu={onContextMenu} title={enableProxyRules ? null : 'Whistle Rules IGNORED'} className={'btn w-com-execute btn-' + (enableProxyRules ? 'primary' : 'info')}>
+            <Icon name="send" />
+          </button>
+          <div className="w-filter-hint" style={{ display: state.showHints && urlHints && urlHints.length ? '' : 'none' }} onMouseDown={util.preventBlur}>
+            <div className="w-filter-bar">
+              <a onClick={toggleHistory}><Icon name="dashboard" />{showHistory ? 'Hide' : 'Show'} history</a>
+              <CloseBtn onClick={hideHints} className="w-clear-hints" />
+            </div>
+            <ul ref={hintsRef} onClick={clickHints}>
+              {urlHints ? urlHints.map(function(item) { return <li title={item}>{item}</li>; }) : null}
+            </ul>
+          </div>
+        </div>
+        <div className={'w-layer w-com-params-editor v-box' + (showParams ? '' : ' hide')}>
+          <div className="w-filter-bar">
+            <CloseBtn onClick={hideParams} className="w-close-params" />
+            <a style={{display: hasQuery ? null : 'none'}} className="w-params-clear-btn" onClick={clearQuery}><Icon name="trash" />Clear</a>
+            <a onClick={addQueryParam}>+Param</a>
+          </div>
+          <PropsEditor ref={paramsEditorRef} onChange={onParamsChange} callback={execute} />
+        </div>
+        <Divider vertical="true" leftWidth="72">
+          <div ref={composerRulesRef} onDoubleClick={enableRules} title={isStrictMode ? TIPS : undefined} className="v-box fill w-com-rules">
+            <div className="w-detail-inspectors-title">
+              <label className="w-com-rules-label">
+                <input disabled={pending} onChange={onDisableChange} checked={!state.disableComposerRules} type="checkbox" />Rules
+              </label>
+              <label className="w-com-proxy-rules" title="Whether to use the Rules in Whistle?">
+                <input disabled={pending} type="checkbox" onChange={onProxyRules} checked={enableProxyRules} />Whistle Rules
+              </label>
+              <label className="w-com-use-h2">
+                <input disabled={pending} type="checkbox" onChange={toggleH2} checked={dataCenter.supportH2 && useH2} />HTTP/2
+              </label>
+              <label className={'w-com-enable-body' + (hasBody ? '' : ' w-disabled')} title={tips} onClick={shakeMethod}>
+                <input disabled={pending || !hasBody} checked={!disableBody && hasBody} type="checkbox" onChange={onBodyStateChange} />Body
+              </label>
+              <div className="w-com-btns">
+                <a draggable="false" onClick={importFile}>Import</a>
+                <a draggable="false" onClick={exportData}>Export</a>
+                <a draggable="false" onClick={copyAsCURL}>AsCURL</a>
+              </div>
+            </div>
+            <textarea readOnly={disableComposerRules || pending} defaultValue={rules} onKeyDown={util.handleTab} ref={composerRulesRef} onChange={onRulesChange} onDoubleClick={enableRules} style={{ background: !disableComposerRules && rules ? 'var(--b-filtered)' : undefined }} maxLength="8192" className="fill v-box w-com-rules" placeholder="Enter rules (Higher priority than Whistle Rules)" />
+          </div>
+          <div className="v-box fill">
+            <div className="w-detail-inspectors-title w-com-tabs">
+              <button onClick={onTabChange} name="Request" className={getTabClass(showRequest)}><Icon name="edit" />Request</button>
+              <button title={result.url} onClick={onTabChange} name="Response" style={{fontWeight:'normal'}} className={getTabClass(showResponse)}><Icon name="arrow-left" />Response</button>
+              <button title={result.url} id="whistleComposerFrames" onClick={onTabChange} name="Frames" style={{fontWeight:'normal'}} className={getTabClass(showFrames)}><Icon name="menu-hamburger" />Frames</button>
+            </div>
+            <Divider hide={!showRequest} vertical="true">
+              <div className="fill v-box w-com-headers">
+                <div className="w-com-bar" onChange={onTypeChange}>
+                  <label><input onChange={onShowPretty} type="checkbox" checked={showPretty} />Pretty</label>
+                  <label className="w-com-label">Type:</label>
+                  {['form','upload','json','text','custom'].map(function(t) { return <label><input disabled={pending} data-type={t} name="type" type="radio" checked={type === t} />{t.charAt(0).toUpperCase()+t.slice(1)}</label>; })}
+                  <div className="flex-1" />
+                  <button disabled={pending} className="btn btn-secondary" onClick={showCookiesDialog}>Cookies</button>
+                  <button disabled={pending} className="btn btn-primary" onClick={addHeader}>+Header</button>
+                </div>
+                <textarea readOnly={pending} defaultValue={state.headers} onChange={onComposerChange} maxLength={MAX_HEADERS_SIZE} onKeyDown={formatHeaders} ref={headersRef} placeholder="Enter headers" name="headers" className={'fill v-box' + (showPretty ? ' hide' : '')} />
+                <PropsEditor disabled={pending} ref={prettyHeadersRef} isHeader="1" hide={!showPretty} onChange={onHeaderChange} callback={execute} />
+              </div>
+              <div className={'fill v-box w-com-body' + (disableBody ? ' w-com-disable-body' : '')}>
+                <div className="w-com-bar">
+                  <label className="w-com-label" onClick={shakeMethod}><input disabled={pending || !hasBody} checked={!disableBody && hasBody} type="checkbox" onChange={onBodyStateChange} />Body</label>
+                  <label className={'w-com-hex-text' + (isHexText ? ' w-checked' : '') + (showUpload || showPrettyBody ? ' hide' : '')} onDoubleClick={focusEnableBody}><input disabled={pending} checked={isHexText} type="checkbox" onChange={onHexTextChange} />HexText</label>
+                  <label className={'w-com-crlf' + (isHexText || showPrettyBody || showUpload ? ' hide' : '') + (isCRLF ? ' w-checked' : '')} onDoubleClick={focusEnableBody}><input disabled={pending} checked={isCRLF} onChangeCapture={onCRLFChange} type="checkbox" />CRLF</label>
+                  <button disabled={pending} className={'btn btn-secondary' + (showPrettyBody || isHexText || showUpload ? ' hide' : '')} onClick={formatJSON}>Format</button>
+                  <button className={'btn btn-primary' + (showPrettyBody || isHexText || showUpload ? ' hide' : '')} onClick={inspectJSON}>Inspect</button>
+                  <button disabled={lockBody} className={'btn btn-primary' + ((showPrettyBody && !isHexText) || showUpload ? '' : ' hide')} onClick={showUpload ? addUploadFiled : addField}>+Param</button>
+                </div>
+                {tips && <div className="w-record-status" onClick={shakeMethod}>{tips}</div>}
+                <textarea readOnly={lockBody} defaultValue={state.body} onChange={onComposerChange} maxLength={MAX_BODY_SIZE} onDoubleClick={focusEnableBody} onClick={shakeMethod} style={{ fontFamily: isHexText ? 'monospace' : undefined }} onKeyDown={onFormat} ref={bodyRef} placeholder={'Enter ' + (isHexText ? 'hex text' : 'body')} className={'fill v-box' + (showPrettyBody || showUpload ? ' hide' : '')} />
+                <PropsEditor onDoubleClick={focusEnableBody} disabled={lockBody} ref={prettyBodyRef} hide={!showPrettyBody || showUpload} onChange={onFieldChange} callback={execute} />
+                <PropsEditor onDoubleClick={focusEnableBody} disabled={lockBody} ref={uploadBodyRef} hide={!showUpload} onChange={updateUploadData} onUpdate={updateUploadData} callback={execute} allowUploadFile />
+              </div>
+            </Divider>
+            <LazyInit inited={showResponse}>
+              <div style={{ display: showResponse ? undefined : 'none' }} className={'w-com-res w-com-res-' + getStatus(statusCode)}>
+                <button onClick={onTabChange} name="Request" className="btn btn-secondary w-com-back-btn" title="Back to Request"><Icon name="menu-left" /></button>
+                <Properties modal={resProps} />
+                <ViewInspector reqId={state.reqId} />
+              </div>
+            </LazyInit>
+            <LazyInit inited={showResponse}><ResDetail inComposer="1" modal={result} hide={!showResponse} /></LazyInit>
+            <LazyInit inited={showFrames}><Frames hide={!showFrames} data={reqData} frames={reqData && reqData.frames} /></LazyInit>
+          </div>
+        </Divider>
+      </div>
+      <ContextMenu onClick={onClickContextMenu} ref={contextMenuRef} />
+      <Dialog ref={setRepeatTimesRef} wstyle="w-replay-count-dialog">
+        <div className="modal-body">
+          <label>Times:<input ref={repeatTimesRef} placeholder={'<= ' + MAX_REPEAT_TIMES} onKeyDown={repeatRequest} onChange={repeatTimesChange} value={state.repeatTimes} className="form-control" maxLength="3" /></label>
+          <button type="button" ref={repeatBtnRef} onKeyDown={repeatRequest} tabIndex="0" onMouseDown={util.preventBlur} className="btn btn-primary" onClick={repeatRequest} disabled={!state.repeatTimes}>Send</button>
+        </div>
+      </Dialog>
+      <CookiesDialog onInsert={insertCookie} ref={cookiesDialogRef} />
+      <HistoryData show={showHistory} data={state.historyData} onClose={hideHistory} onReplay={handeHistoryReplay} onEdit={handleHistoryEdit} />
+      <form ref={readLocalFileFormRef} encType="multipart/form-data" style={{ display: 'none' }}>
+        <input ref={readLocalFileRef} onChange={readLocalFile} type="file" name="localFile" />
+      </form>
+    </div>
+  );
 });
 
 module.exports = Composer;

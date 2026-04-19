@@ -204,70 +204,76 @@ var SETTINGS = [
   }
 ];
 
-var ShortcutsSettings = React.createClass({
-  getInitialState: function() {
-    return { settings: util.shortcutsSettings };
-  },
-  show: function() {
-    this.refs.dialog.show();
-  },
-  hide: function() {
-    this.refs.dialog.hide();
-  },
-  onChange: function(e) {
+var ShortcutsSettings = React.forwardRef(function ShortcutsSettings(props, ref) {
+  var dialogRef = React.useRef(null);
+  var _React$useState = React.useState({ settings: util.shortcutsSettings }),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: function () {
+        dialogRef.current.show();
+      },
+      hide: function () {
+        dialogRef.current.hide();
+      }
+    };
+  }, []);
+
+  var onChange = React.useCallback(function (e) {
     var target = e.target;
     if (target.nodeName !== 'INPUT') {
       return;
     }
     var checked = target.checked;
     var name = target.getAttribute('data-name');
-    var settings = this.state.settings;
+    var settings = state.settings;
     settings[name] = checked;
-    this.setState({ settings: settings });
+    setState({ settings: settings });
     util.saveShortcutsSettings();
-  },
-  render: function() {
-    var settings = this.state.settings;
+  }, [state.settings]);
 
-    return (
-      <Dialog ref="dialog" wstyle="w-shortcuts">
-        <div>
-          <div className="modal-header">
-            <h4>
-              Shortcuts Settings
-            </h4>
-            <CloseBtn />
-          </div>
-          <div className="modal-body" onChange={this.onChange}>
-            {SETTINGS.map(function(setting) {
-              return (
-                <div>
-                  <h5 key={setting.category}>{setting.category}</h5>
-                  {setting.list.map(function(item) {
-                    if (!dataCenter.whistleId && item[0] === 'openService') {
-                      return null;
-                    }
-                    return <label key={item[0]}>
-                      <input type="checkbox" data-name={item[0]} checked={settings[item[0]] !== false} /> <strong>{item[1]} :</strong> {item[2]}
-                    </label>;
-                  })}
-                </div>
-              );
-            })}
-          </div>
+  var settings = state.settings;
+
+  return (
+    <Dialog ref={dialogRef} wstyle="w-shortcuts">
+      <div>
+        <div className="modal-header">
+          <h4>
+            Shortcuts Settings
+          </h4>
+          <CloseBtn />
+        </div>
+        <div className="modal-body" onChange={onChange}>
+          {SETTINGS.map(function(setting) {
+            return (
+              <div>
+                <h5 key={setting.category}>{setting.category}</h5>
+                {setting.list.map(function(item) {
+                  if (!dataCenter.whistleId && item[0] === 'openService') {
+                    return null;
+                  }
+                  return <label key={item[0]}>
+                    <input type="checkbox" data-name={item[0]} checked={settings[item[0]] !== false} /> <strong>{item[1]} :</strong> {item[2]}
+                  </label>;
+                })}
+              </div>
+            );
+          })}
+        </div>
       </div>
       <div className="modal-footer">
-          <button
-            type="button"
-            className="btn btn-default"
-            data-dismiss="modal"
-          >
-            Close
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-bs-dismiss="modal"
+        >
+          Close
+        </button>
+      </div>
     </Dialog>
   );
-  }
 });
 
 module.exports = ShortcutsSettings;

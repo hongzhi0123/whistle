@@ -356,8 +356,12 @@ function getDragInfo(e) {
 }
 
 function getNameFromTypes(e) {
-  var type = util.findArray(e.dataTransfer.types, function (type) {
-    if (type.indexOf(COLUMN_TYPE_PREFIX) === 0) {
+  var types = e.dataTransfer.types;
+  if (!Array.isArray(types)) {
+    return;
+  }
+  var type = util.findArray(types, function (type) {
+    if (type && type.indexOf(COLUMN_TYPE_PREFIX) === 0) {
       return true;
     }
   });

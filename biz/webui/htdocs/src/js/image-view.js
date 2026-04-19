@@ -7,51 +7,45 @@ var hasWebView = function() {
   return isClient && window.WebView && window.WebView.name === 'WebViewElement';
 };
 
-var ImageView = React.createClass({
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  preview: function () {
-    util.openPreview(this.props.data);
-  },
-  getPreviewUrl: function() {
-    var data = !this.props.imgSrc && hasWebView() && this.props.data;
-    if (!data || !data.res.base64) {
-      return;
-    }
-    if (this._curData !== data) {
-      this._curData = data;
-      this._previewUrl = util.getPreviewUrl(data);
-    }
-    return this._previewUrl;
-  },
-  getPreviewElem: function(previewUrl) {
+function getPreviewUrl(imgSrc, data) {
+  var curData = !imgSrc && hasWebView() && data;
+  if (!curData || !curData.res.base64) {
+    return;
+  }
+  return util.getPreviewUrl(curData);
+}
+
+var ImageView = React.memo(function ImageView(props) {
+  var previewUrl = getPreviewUrl(props.imgSrc, props.data);
+  var isImg = props.imgSrc && !previewUrl;
+
+  function preview() {
+    util.openPreview(props.data);
+  }
+
+  function getPreviewElem(previewUrl) {
     if (previewUrl) {
       return <webview src={previewUrl} className="fill" />;
     }
-    var props = this.props;
     if (props.imgSrc) {
       return <img src={props.imgSrc} />;
     }
     if (props.data) {
-      return <a className="w-image-link" onClick={this.preview}>Preview page in new window</a>;
+      return <a className="w-image-link" onClick={preview}>Preview page in new window</a>;
     }
-  },
-  render: function () {
-    var props = this.props;
-    var previewUrl = this.getPreviewUrl(props.data);
-    var isImg = props.imgSrc && !previewUrl;
-
-    return (
-      <div
-        className={'fill w-image-view' + (previewUrl ? ' w-image-webview' : '') +
-          (props.hide ? ' hide' : '') + (isImg ? ' w-image-bg' : '')}
-      >
-        {previewUrl || props.imgSrc ? <div className="w-textarea-bar">
-          <a onClick={this.preview}>Open in new window</a>
-        </div> : undefined}
-        {this.getPreviewElem(previewUrl)}
-      </div>
-    );
   }
+
+  return (
+    <div
+      className={'fill w-image-view' + (previewUrl ? ' w-image-webview' : '') +
+        (props.hide ? ' hide' : '') + (isImg ? ' w-image-bg' : '')}
+    >
+      {previewUrl || props.imgSrc ? <div className="w-textarea-bar">
+        <a onClick={preview}>Open in new window</a>
+      </div> : undefined}
+      {getPreviewElem(previewUrl)}
+    </div>
+  );
 });
 
 module.exports = ImageView;

@@ -1,7 +1,7 @@
-var webpack = require('webpack');
 var path = require('path');
 
 module.exports = {
+  mode: 'production',
   entry: {
     index: path.join(__dirname, './js/index'),
     decode: path.join(__dirname, './js/decode')
@@ -10,33 +10,44 @@ module.exports = {
     path: path.join(__dirname, '../js'),
     filename: '[name].js'
   },
+  resolve: {
+    mainFields: ['main']
+  },
   module: {
-    loaders: [
+    rules: [
       {
         test: /\.js$/,
         exclude: /node_modules/,
-        loader: 'babel-loader'
+        use: 'swc-loader'
       },
       {
         test: /\.css$/,
-        loader: 'style-loader!css-loader'
+        use: ['style-loader', 'css-loader']
       },
       {
         test: /\.(png|woff|woff2|eot|ttf|svg)$/,
-        loader: 'url-loader?limit=1000000'
+        type: 'asset/resource'
+      },
+      {
+        test: /\.scss$/,
+        use: [
+          'style-loader',
+          'css-loader',
+          {
+            loader: 'sass-loader',
+            options: {
+              sassOptions: {
+                quietDeps: true,
+                silenceDeprecations: ['import']
+              }
+            }
+          }
+        ]
+      },
+      {
+        test: /\.(png|woff|woff2|eot|ttf|svg)$/,
+        type: 'asset/inline'
       }
     ]
-  },
-  plugins: [
-    new webpack.DefinePlugin({
-      'process.env': {
-        NODE_ENV: '"production"'
-      }
-    }),
-    new webpack.optimize.UglifyJsPlugin({
-      compress: {
-        warnings: false
-      }
-    })
-  ]
+  }
 };

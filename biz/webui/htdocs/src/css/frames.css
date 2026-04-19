@@ -47,7 +47,7 @@
   padding: 0 0 5px;
 }
 
-.w-frames-list ul .glyphicon {
+.w-frames-list ul .bi {
   margin-right: 10px;
 }
 
@@ -122,7 +122,7 @@
   color: var(--c-active) !important;
 }
 
-.w-frames-list .w-frames-selected .glyphicon {
+.w-frames-list .w-frames-selected .bi {
   color: var(--c-active);
 }
 
@@ -155,17 +155,17 @@
   padding: 0;
 }
 
-.w-detail-inspectors .glyphicon-arrow-right,
-.w-frames-list .glyphicon-arrow-right,
-.w-com-tabs .glyphicon-arrow-right,
-.w-frames-com-action .glyphicon-arrow-right {
+.w-detail-inspectors .bi-arrow-right,
+.w-frames-list .bi-arrow-right,
+.w-com-tabs .bi-arrow-right,
+.w-frames-com-action .bi-arrow-right {
   color: var(--c-req);
 }
 
-.w-detail-inspectors .glyphicon-arrow-left,
-.w-frames-list .glyphicon-arrow-left,
-.w-com-tabs .glyphicon-arrow-left,
-.w-frames-com-action .glyphicon-arrow-left {
+.w-detail-inspectors .bi-arrow-left,
+.w-frames-list .bi-arrow-left,
+.w-com-tabs .bi-arrow-left,
+.w-frames-com-action .bi-arrow-left {
   color: var(--c-res);
 }
 .w-frames-data textarea {
@@ -173,13 +173,13 @@
 }
 
 .w-frames-list .w-frames-ignore,
-.w-frames-list .w-frames-ignore .glyphicon {
+.w-frames-list .w-frames-ignore .bi {
   color: var(--c-disabled) !important;
   font-style: italic !important;
 }
 
 .w-frames-list .w-frames-ignore.w-frames-selected,
-.w-frames-list .w-frames-ignore.w-frames-selected .glyphicon {
+.w-frames-list .w-frames-ignore.w-frames-selected .bi {
   color: var(--c-active) !important;
 }
 .w-frames-com-action .w-frames-hex-data {

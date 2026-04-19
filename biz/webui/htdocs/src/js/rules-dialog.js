@@ -31,53 +31,115 @@ function getName(name) {
   return 'Default';
 }
 
-var RulesDialog = React.createClass({
-  getInitialState: function () {
-    return { rulesName: getName(), newRulesName: ''  };
-  },
-  show: function (rules, values) {
-    this._rules = rules;
-    this._values = values;
-    this._hasChanged = false;
-    this.setValue();
-    this.refs.rulesDialog.show();
-  },
-  onRulesChange: function(e) {
-    var name = e.target.value;
-    var self = this;
+var RulesDialog = React.forwardRef(function RulesDialog(_, ref) {
+  var rulesDialogRef = React.useRef(null);
+  var createRulesRef = React.useRef(null);
+  var rulesNameInputRef = React.useRef(null);
+  var editorRef = React.useRef(null);
+  var rulesRef = React.useRef(null);
+  var valuesRef = React.useRef(null);
+  var hasChangedRef = React.useRef(false);
+
+  var _React$useState = React.useState({
+    rulesName: getName(),
+    newRulesName: '',
+    rulesValue: ''
+  }),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  var stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  var setValue = React.useCallback(function (name, immediate) {
     if (name) {
-      if (!this._hasChanged) {
-        return self.setValue(name, true);
-      }
-      win.confirm('Unsaved changes will be lost. Continue?', function(sure) {
-        if (sure) {
-          self._hasChanged = false;
-          self.setValue(name, true);
-        }
-      });
-      return;
+      storage.set('previewRulesName', name);
+    } else {
+      name = getName();
     }
-    self.showCreateRules();
-  },
-  showCreateRules: function() {
-    this.refs.createRules.show();
-    var input = ReactDOM.findDOMNode(this.refs.rulesName);
+    var rulesModal = dataCenter.getRulesModal();
+    var item = rulesModal.getItem(name);
+    var value = item && item.value || '';
+    var lf = value ? '\n\n' : '\n';
+    var curRules = rulesRef.current;
+    if (value.indexOf(curRules) !== -1 && !/[\r\n]/.test(curRules)) {
+      if (value.indexOf('```') === -1) {
+        value = value.split(/\r\n|\r|\n/).map(function(line) {
+          return line.trim().split(/\s+/).join(' ') === curRules ? '' : line;
+        }).join('\n');
+      } else {
+        value = value.replace(LINE__RE, function(line, _, key) {
+          if (key) {
+            return line;
+          }
+          return line.trim().split(/\s+/).join(' ') === curRules ? '' : line;
+        });
+      }
+    }
+    if (dataCenter.backRulesFirst) {
+      value = value.replace(/\s+$/, '') + lf + curRules + '\n';
+    } else {
+      value = curRules + lf + value.replace(/^\s+/, '');
+    }
+    var handleEnd = function() {
+      var editor = editorRef.current;
+      dataCenter.backRulesFirst && editor._editor.scrollTo(0, 10000000);
+      setState(function (prev) { return Object.assign({}, prev, { rulesValue: value }); });
+    };
+    if (immediate) {
+      setTimeout(handleEnd, 100);
+    } else {
+      setTimeout(handleEnd, 360);
+    }
+    setState(function (prev) { return Object.assign({}, prev, { rulesName: getName(name) }); });
+  }, []);
+
+  var show = React.useCallback(function (rules, values) {
+    rulesRef.current = rules;
+    valuesRef.current = values;
+    hasChangedRef.current = false;
+    setValue();
+    rulesDialogRef.current.show();
+  }, []);
+
+  var showCreateRules = React.useCallback(function () {
+    createRulesRef.current.show();
+    var input = rulesNameInputRef.current;
     setTimeout(function() {
       input.select();
       input.focus();
     }, 300);
-  },
-  onRulesValueChange: function(e) {
-    this._hasChanged = true;
-    this.setState({rulesValue: e.getValue()});
-  },
-  onNewNameChange: function(e) {
+  }, []);
+
+  var onRulesChange = React.useCallback(function (e) {
+    var name = e.target.value;
+    if (name) {
+      if (!hasChangedRef.current) {
+        return setValue(name, true);
+      }
+      win.confirm('Unsaved changes will be lost. Continue?', function(sure) {
+        if (sure) {
+          hasChangedRef.current = false;
+          setValue(name, true);
+        }
+      });
+      return;
+    }
+    showCreateRules();
+  }, []);
+
+  var onRulesValueChange = React.useCallback(function (e) {
+    hasChangedRef.current = true;
+    setState(function (prev) { return Object.assign({}, prev, { rulesValue: e.getValue() }); });
+  }, []);
+
+  var onNewNameChange = React.useCallback(function (e) {
     var name = e.target.value.replace(/\s+/g, '');
-    this.setState({newRulesName: name});
-  },
-  createRules: function() {
-    var self = this;
-    var filename = self.state.newRulesName;
+    setState(function (prev) { return Object.assign({}, prev, { newRulesName: name }); });
+  }, []);
+
+  var createRules = React.useCallback(function () {
+    var filename = stateRef.current.newRulesName;
     dataCenter.rules.add({
       name: filename,
       value: ''
@@ -87,47 +149,17 @@ var RulesDialog = React.createClass({
           filename: filename,
           data: ''
         });
-        self.refs.createRules.hide();
-        self.setState({ newRulesName: '', rulesName: filename });
-        self.setValue(filename, true);
+        createRulesRef.current.hide();
+        setState(function (prev) { return Object.assign({}, prev, { newRulesName: '', rulesName: filename }); });
+        setValue(filename, true);
       } else {
         util.showSystemError(xhr);
       }
     });
-  },
-  createTempFile: function(cb) {
-    var self = this;
-    var state = self.state;
-    var values = self._values;
-    var rulesValue = state.rulesValue;
-    if (!values || !values.isFile) {
-      return self.saveValue(cb);
-    }
-    var hasError;
-    var createFile = function(base64, value, init) {
-      dataCenter.createTempFile(JSON.stringify({
-        clientId: dataCenter.getPageId(),
-        value: value,
-        base64: base64
-      }), function (result, xhr) {
-        if (result && result.ec === 0) {
-          init && cb(TEMP_FILE_RE.test(rulesValue) ? result.filepath : null);
-        } else if (!hasError) {
-          hasError = true;
-          util.showSystemError(xhr);
-        }
-      });
-    };
-    createFile(values.base64, values.value, true);
-    var list = values.list;
-    list = Array.isArray(list) ? list.slice(0, 10) : [];
-    list.forEach(function(base64) {
-      createFile(base64);
-    });
-  },
-  saveValue: function(cb) {
-    var self = this;
-    var values = self._values;
+  }, []);
+
+  var saveValue = React.useCallback(function (cb) {
+    var values = valuesRef.current;
     var name = values && values.name;
     var value = values && values.value;
     if (!name || values.isFile || !util.isString(name) || !util.isString(value)) {
@@ -156,18 +188,48 @@ var RulesDialog = React.createClass({
       return win.confirm('The name `' + name + '` is already in use. Overwrite?', next);
     }
     next(true);
-  },
-  save: function() {
-    var self = this;
-    var state = self.state;
-    var rulesValue = state.rulesValue;
-    var filename = state.rulesName;
-    self.createTempFile(function(filepath) {
+  }, []);
+
+  var createTempFile = React.useCallback(function (cb) {
+    var s = stateRef.current;
+    var values = valuesRef.current;
+    var rulesValue = s.rulesValue;
+    if (!values || !values.isFile) {
+      return saveValue(cb);
+    }
+    var hasError;
+    var createFile = function(base64, value, init) {
+      dataCenter.createTempFile(JSON.stringify({
+        clientId: dataCenter.getPageId(),
+        value: value,
+        base64: base64
+      }), function (result, xhr) {
+        if (result && result.ec === 0) {
+          init && cb(TEMP_FILE_RE.test(rulesValue) ? result.filepath : null);
+        } else if (!hasError) {
+          hasError = true;
+          util.showSystemError(xhr);
+        }
+      });
+    };
+    createFile(values.base64, values.value, true);
+    var list = values.list;
+    list = Array.isArray(list) ? list.slice(0, 10) : [];
+    list.forEach(function(base64) {
+      createFile(base64);
+    });
+  }, []);
+
+  var save = React.useCallback(function () {
+    var s = stateRef.current;
+    var rulesValue = s.rulesValue;
+    var filename = s.rulesName;
+    createTempFile(function(filepath) {
       var values;
       if (filepath) {
         values = null;
         rulesValue = rulesValue.replace(TEMP_FILE_RE_G, filepath);
-        var curRules = (self._rules || '').replace(TEMP_FILE_RE_G, filepath);
+        var curRules = (rulesRef.current || '').replace(TEMP_FILE_RE_G, filepath);
         if (curRules) {
           var hasRule;
           rulesValue = rulesValue.replace(LINE__RE, function(line, _, key) {
@@ -189,7 +251,7 @@ var RulesDialog = React.createClass({
           }
         }
       } else {
-        values = self._values;
+        values = valuesRef.current;
       }
       dataCenter.addRulesAndValues(JSON.stringify({
         clientId: dataCenter.getPageId(),
@@ -211,142 +273,103 @@ var RulesDialog = React.createClass({
               data: values.value
             });
           }
-          self.refs.rulesDialog.hide();
+          rulesDialogRef.current.hide();
           events.trigger('hideMockDialog');
         } else {
           util.showSystemError(xhr);
         }
       });
     });
-  },
-  setValue: function(name, immediate) {
-    if (name) {
-      storage.set('previewRulesName', name);
-    } else {
-      name = getName();
-    }
-    var rulesModal = dataCenter.getRulesModal();
-    var item = rulesModal.getItem(name);
-    var value = item && item.value || '';
-    var lf = value ? '\n\n' : '\n';
-    var curRules = this._rules;
-    if (value.indexOf(curRules) !== -1 && !/[\r\n]/.test(curRules)) {
-      if (value.indexOf('```') === -1) {
-        value = value.split(/\r\n|\r|\n/).map(function(line) {
-          return line.trim().split(/\s+/).join(' ') === curRules ? '' : line;
-        }).join('\n');
-      } else {
-        value = value.replace(LINE__RE, function(line, _, key) {
-          if (key) {
-            return line;
-          }
-          return line.trim().split(/\s+/).join(' ') === curRules ? '' : line;
-        });
-      }
-    }
-    if (dataCenter.backRulesFirst) {
-      value = value.replace(/\s+$/, '') + lf + curRules + '\n';
-    } else {
-      value = curRules + lf + value.replace(/^\s+/, '');
-    }
-    var self = this;
-    var editor = this.refs.editor;
-    var handleEnd = function() {
-      dataCenter.backRulesFirst && editor._editor.scrollTo(0, 10000000);
-      self.setState({ rulesValue: value });
-    };
-    if (immediate) {
-      setTimeout(handleEnd, 100);
-    } else {
-      setTimeout(handleEnd, 360);
-    }
-    self.setState({ rulesName: getName(name) });
-  },
-  render: function () {
-    var rulesModal = dataCenter.getRulesModal();
-    var state = this.state;
-    var newRulesName = state.newRulesName;
-    var list = rulesModal.list;
-    return (
-      <Dialog ref="rulesDialog" wstyle="w-rules-dialog">
+  }, []);
+
+  React.useImperativeHandle(ref, function () {
+    return { show: show };
+  }, []);
+
+  var rulesModal = dataCenter.getRulesModal();
+  var newRulesName = state.newRulesName;
+  var list = rulesModal.list;
+  return (
+    <Dialog ref={rulesDialogRef} wstyle="w-rules-dialog">
+      <div className="modal-body">
+        <CloseBtn />
+        <div className="modal-title">
+          Select Rules File:
+          <select className="form-control" onChange={onRulesChange} value={state.rulesName}>
+            {list.map(function(name) {
+              return <option key={name} value={name}>{name}</option>;
+            })}
+            <option value="">+Create</option>
+          </select>
+          <button className="btn btn-secondary" onClick={showCreateRules}>+Create</button>
+        </div>
+        <Editor
+          value={state.rulesValue}
+          onChange={onRulesValueChange}
+          ref={editorRef}
+          mode="rules"
+          theme={storage.get('rulesTheme') || 'cobalt'}
+          fontSize={storage.get('rulesFontSize') || '14px'}
+          lineNumbers={storage.get('showRulesLineNumbers') === 'true'}
+          lineWrapping={!!storage.get('autoRulesLineWrapping')}
+        />
+      </div>
+      <div className="modal-footer">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={save}
+        >
+          Save
+        </button>
+      </div>
+      <Dialog ref={createRulesRef} wstyle="w-create-rules-dialog">
         <div className="modal-body">
-          <CloseBtn />
-          <div className="modal-title">
-            Select Rules File:
-            <select className="form-control" onChange={this.onRulesChange} value={state.rulesName}>
-              {list.map(function(name) {
-                return <option key={name} value={name}>{name}</option>;
-              })}
-              <option value="">+Create</option>
-            </select>
-            <button className="btn btn-default" onClick={this.showCreateRules}>+Create</button>
-          </div>
-          <Editor
-            value={state.rulesValue}
-            onChange={this.onRulesValueChange}
-            ref="editor"
-            mode="rules"
-            theme={storage.get('rulesTheme') || 'cobalt'}
-            fontSize={storage.get('rulesFontSize') || '14px'}
-            lineNumbers={storage.get('showRulesLineNumbers') === 'true'}
-            lineWrapping={!!storage.get('autoRulesLineWrapping')}
-          />
+          New Rules Filename:
+          <input ref={rulesNameInputRef} style={{marginTop: 6}} className="form-control"
+            maxLength="64" onChange={onNewNameChange} value={newRulesName} placeholder="Enter name" />
         </div>
         <div className="modal-footer">
           <button
             type="button"
-            className="btn btn-default"
-            data-dismiss="modal"
+            className="btn btn-secondary"
+            data-bs-dismiss="modal"
           >
             Cancel
           </button>
           <button
             type="button"
             className="btn btn-primary"
-            onClick={this.save}
+            onClick={createRules}
+            disabled={!newRulesName || list.indexOf(newRulesName) !== -1}
           >
-            Save
+            Confirm
           </button>
         </div>
-        <Dialog ref="createRules" wstyle="w-create-rules-dialog">
-          <div className="modal-body">
-            New Rules Filename:
-            <input ref="rulesName" style={{marginTop: 6}} className="form-control"
-              maxLength="64" onChange={this.onNewNameChange} value={newRulesName} placeholder="Enter name" />
-          </div>
-          <div className="modal-footer">
-            <button
-              type="button"
-              className="btn btn-default"
-              data-dismiss="modal"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={this.createRules}
-              disabled={!newRulesName || list.indexOf(newRulesName) !== -1}
-            >
-              Confirm
-            </button>
-          </div>
-        </Dialog>
       </Dialog>
-    );
-  }
+    </Dialog>
+  );
 });
 
-var MockDialogWrap = React.createClass({
-  shouldComponentUpdate: function () {
-    return false;
-  },
-  show: function (text, values) {
-    this.refs.rulesDialog.show(text, values);
-  },
-  render: function () {
-    return <RulesDialog ref="rulesDialog" />;
-  }
-});
+var MockDialogWrap = React.memo(React.forwardRef(function MockDialogWrap(_, ref) {
+  var rulesDialogRef = React.useRef(null);
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: function (text, values) {
+        rulesDialogRef.current.show(text, values);
+      }
+    };
+  }, []);
+
+  return <RulesDialog ref={rulesDialogRef} />;
+}));
 
 module.exports = MockDialogWrap;

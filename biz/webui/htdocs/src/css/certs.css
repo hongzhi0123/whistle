@@ -26,7 +26,7 @@
   width: 100px;
 }
 
-.w-certs-status .glyphicon-ok {
+.w-certs-status .bi-check {
   color: var(--c-ok);
 }
 .w-cert-invalid th,
@@ -39,7 +39,7 @@
   cursor: pointer;
 }
 
-.w-certs-filename .glyphicon-lock {
+.w-certs-filename .bi-lock {
   margin-right: 5px;
 }
 

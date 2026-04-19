@@ -1,0 +1,30 @@
+// Selective Bootstrap 5 import — only the modules actually used by whistle
+// Full CSS: ~230KB → This: ~80KB (before minification)
+
+// Required Bootstrap infrastructure
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/root";
+
+// Base reset
+@import "bootstrap/scss/reboot";
+@import "bootstrap/scss/type";
+
+// Components used in whistle UI
+@import "bootstrap/scss/close";
+@import "bootstrap/scss/buttons";
+@import "bootstrap/scss/button-group";
+@import "bootstrap/scss/dropdown";
+@import "bootstrap/scss/forms";
+@import "bootstrap/scss/modal";
+@import "bootstrap/scss/tables";
+@import "bootstrap/scss/transitions";
+@import "bootstrap/scss/alert";
+
+// Utilities & helpers
+@import "bootstrap/scss/utilities";
+@import "bootstrap/scss/helpers";
+@import "bootstrap/scss/utilities/api";

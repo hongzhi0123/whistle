@@ -228,7 +228,7 @@ input[type='radio'] {
   margin: 0;
   vertical-align: text-bottom;
 }
-.glyphicon-ban-circle {
+.bi-slash-circle {
   color: var(--c-risk);
 }
 
@@ -399,7 +399,7 @@ body .cm-s-cobalt span.cm-number {
   top: 0;
   outline: none;
 }
-.w-detail .w-dock-btn .glyphicon {
+.w-detail .w-dock-btn .bi {
   margin: 0 !important;
 }
 .w-detail .w-dock-btn:hover {
@@ -508,17 +508,17 @@ a {
   overflow-y: auto;
 }
 
-.glyphicon-cloud {
+.bi-cloud {
   vertical-align: text-bottom;
   padding-bottom: 1px;
   margin-right: 3px;
 }
 
-.glyphicon-gift {
+.bi-gift {
   margin-right: 3px;
 }
 
-.glyphicon-folder-open {
+.bi-folder2-open {
   margin-right: 6px;
 }
 
@@ -563,7 +563,7 @@ a {
   margin-right: 5px;
 }
 
-.w-fmt-btn .glyphicon {
+.w-fmt-btn .bi {
   margin-right: 5px;
 }
 

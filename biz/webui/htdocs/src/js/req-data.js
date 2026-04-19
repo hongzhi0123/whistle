@@ -3,7 +3,6 @@ require('react-virtualized/styles.css');
 
 var RV = require('react-virtualized/dist/umd/react-virtualized');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var $ = require('jquery');
 var QRCodeDialog = require('./qrcode-dialog');
 var util = require('./util');
@@ -18,7 +17,6 @@ var message = require('./message');
 var Icon = require('./icon');
 var BackToBottomBtn = require('./back-to-bottom-btn');
 
-var findDOMNode = ReactDOM.findDOMNode;
 var TREE_ROW_HEIGHT = 24;
 var ROW_STYLE = { outline: 'none' };
 var columnState = {};
@@ -138,22 +136,20 @@ var getFocusItemList = function (curItem) {
   return [curItem];
 };
 
-var Spinner = React.createClass({
-  render: function () {
-    var order = this.props.order;
-    var desc = order == 'desc';
-    if (!desc && order != 'asc') {
-      order = null;
-    }
-    order = order ? ' spinner-' + order : '';
-    return (
-      <div className="w-spinner">
-        <Icon name="triangle-top" className={order} />
-        <Icon name="triangle-bottom" className={order} />
-      </div>
-    );
+function Spinner(_ref) {
+  var order = _ref.order;
+  var desc = order == 'desc';
+  if (!desc && order != 'asc') {
+    order = null;
   }
-});
+  order = order ? ' spinner-' + order : '';
+  return (
+    <div className="w-spinner">
+      <Icon name="triangle-top" className={order} />
+      <Icon name="triangle-bottom" className={order} />
+    </div>
+  );
+}
 
 function getColStyle(col, style) {
   style = style ? $.extend({}, style) : {};
@@ -323,507 +319,249 @@ function removeHighlight(elem) {
   elem.removeClass('highlight');
 }
 
-var Row = React.createClass({
-  render: function () {
-    var p = this.props;
-    var order = p.order;
-    var notQuery = p.notQuery;
-    var draggable = p.draggable;
-    var columnList = p.columnList;
-    var item = p.item;
-    var style = item.style;
+var Row = React.memo(function Row(p) {
+  var order = p.order;
+  var notQuery = p.notQuery;
+  var draggable = p.draggable;
+  var columnList = p.columnList;
+  var item = p.item;
+  var style = item.style;
 
-    return (
-      <table className="table w-req-table" key={p.key} style={p.style} data-id={item.id}>
-        <tbody className="w-hover-body">
-          <tr
-            tabIndex="-1"
-            draggable={draggable}
-            data-id={item.id}
-            className={getClassName(item) + (item.highlight ? ' w-highlight' : '')}
-            style={ROW_STYLE}
-          >
-            <th className="order" scope="row" style={style}>
-              {order}
-              {item.importedData ? <Icon name="import" /> : null}
-              {item.fc && !item.importedData ? <Icon name="send" /> : null}
-            </th>
-            {columnList.map(function (col) {
-              var name = col.name;
-              var value;
-              var url;
-              var isCustom;
-              if (name === 'custom1') {
-                var key1 = dataCenter.custom1Key;
-                if (util.notEStr(key1)) {
-                  isCustom = true;
-                  item.custom1 = getValue(item, key1);
-                }
-              } else if (name === 'custom2') {
-                var key2 = dataCenter.custom2Key;
-                if (util.notEStr(key2)) {
-                  isCustom = true;
-                  item.custom2 = getValue(item, key2);
-                }
-              } else if (name === 'path') {
-                value = item.shortPath;
-                url = item.url;
+  return (
+    <table className="table w-req-table" key={p.key} style={p.style} data-id={item.id}>
+      <tbody className="w-hover-body">
+        <tr
+          tabIndex="-1"
+          draggable={draggable}
+          data-id={item.id}
+          className={getClassName(item) + (item.highlight ? ' w-highlight' : '')}
+          style={ROW_STYLE}
+        >
+          <th className="order" scope="row" style={style}>
+            {order}
+            {item.importedData ? <Icon name="import" /> : null}
+            {item.fc && !item.importedData ? <Icon name="send" /> : null}
+          </th>
+          {columnList.map(function (col) {
+            var name = col.name;
+            var value;
+            var url;
+            var isCustom;
+            if (name === 'custom1') {
+              var key1 = dataCenter.custom1Key;
+              if (util.notEStr(key1)) {
+                isCustom = true;
+                item.custom1 = getValue(item, key1);
               }
-              value = value || util.getCellValue(item, col);
-              if (value && notQuery && name === 'path') {
-                var index = value.indexOf('?');
-                if (index !== -1) {
-                  value = value.substring(0, index);
-                }
+            } else if (name === 'custom2') {
+              var key2 = dataCenter.custom2Key;
+              if (util.notEStr(key2)) {
+                isCustom = true;
+                item.custom2 = getValue(item, key2);
               }
-              var colStyle = getColStyle(col, style);
-              var icon = col.iconKey && util.getProperty(item, col.iconKey);
-              var iconElem = typeof col.getIcon === 'function' ? col.getIcon(item) : undefined;
+            } else if (name === 'path') {
+              value = item.shortPath;
+              url = item.url;
+            }
+            value = value || util.getCellValue(item, col);
+            if (value && notQuery && name === 'path') {
+              var index = value.indexOf('?');
+              if (index !== -1) {
+                value = value.substring(0, index);
+              }
+            }
+            var colStyle = getColStyle(col, style);
+            var icon = col.iconKey && util.getProperty(item, col.iconKey);
+            var iconElem = typeof col.getIcon === 'function' ? col.getIcon(item) : undefined;
 
-              return (
-                <td
-                  key={name}
-                  className={col.className}
-                  style={colStyle}
-                  data-custom={isCustom ? 1 : null}
-                  title={col.showTitle ? (url || value) : undefined}
-                >
-                  {iconElem}
-                  {icon ? <img className="w-cell-img" src={icon} /> : null}
-                  {isCustom && value && value.length > 1690 ? value.substring(0, 1680) + '...' : value}
-                </td>
-              );
-            })}
-          </tr>
-        </tbody>
-      </table>
-    );
-  }
+            return (
+              <td
+                key={name}
+                className={col.className}
+                style={colStyle}
+                data-custom={isCustom ? 1 : null}
+                title={col.showTitle ? (url || value) : undefined}
+              >
+                {iconElem}
+                {icon ? <img className="w-cell-img" src={icon} /> : null}
+                {isCustom && value && value.length > 1690 ? value.substring(0, 1680) + '...' : value}
+              </td>
+            );
+          })}
+        </tr>
+      </tbody>
+    </table>
+  );
 });
 
-var ReqData = React.createClass({
-  getInitialState: function () {
-    var dragger = settings.getDragger();
-    dragger.onDrop = dragger.onDrop.bind(this);
+function ReqData(props) {
+  // State
+  var _React$useState = React.useState(function () {
     return {
       draggable: true,
       columns: settings.getSelectedColumns(),
-      dragger: dragger,
-      sessionsName: ''
+      sessionsName: '',
+      filterText: '',
+      filterType: null,
+      record: null
     };
-  },
-  componentDidUpdate: function () {
-    this.isShownBtn && events.trigger('checkAtBottom');
-    if (storage.get('disabledHNR') === '1') {
-      return;
-    }
-    var modal = this.props.modal;
-    if (!modal.isTreeView || !this.visibleList || this.startIndex == null) {
-      return;
-    }
-    var curNewIdList = dataCenter.curNewIdList;
-    if (!curNewIdList || !curNewIdList.length) {
-      return;
-    }
-    dataCenter.curNewIdList = null;
-    var leafMap = {};
-    var visibleMap = {};
-    var list = this.visibleList;
-    var lightList = [];
-    var visibleLeafMap = {};
-    var item;
-    for (var i = this.startIndex; i <= this.endIndex; i++) {
-      item = list[i];
-      if (item) {
-        if (!item.parent) {
-          $.extend(leafMap, item.map);
-          visibleMap[item.path] = 1;
-        } else if (!item.data) {
-          visibleMap[item.path] = 1;
-        } else if (isVisibleInTree(item)) {
-          visibleLeafMap[item.data.id] = 1;
-          if (curNewIdList.indexOf(item.data.id) !== -1) {
-            lightList.push(item);
-          }
-        }
-      }
-    }
-    var overflow = dataCenter.overflowCount();
-    if (overflow > 0) {
-      var hasChanged;
-      var allList = modal.list;
-      var len = allList.length;
-      for (i = 0; i < len; i++) {
-        item = allList[i];
-        if (
-          item.hide ||
-          (!item.active && !visibleLeafMap[item.id] && !leafMap[item.id])
-        ) {
-          allList.splice(i, 1);
-          --overflow;
-          --i;
-          --len;
-          hasChanged = true;
-          if (overflow <= 0) {
-            break;
-          }
-        }
-      }
-      if (overflow > 0) {
-        len = allList.length;
-        for (i = 0; i < len; i++) {
-          item = allList[i];
-          if (!item.active && !visibleLeafMap[item.id]) {
-            allList.splice(i, 1);
-            --overflow;
-            --i;
-            --len;
-            hasChanged = true;
-            if (overflow <= 0) {
-              break;
-            }
-          }
-        }
-      }
-      if (hasChanged) {
-        modal.updateTree();
-        events.trigger('updateGlobal');
-      }
-    }
-    curNewIdList.forEach(function (id) {
-      var newItem = leafMap[id];
-      if (newItem) {
-        var parent = newItem.parent;
-        while (parent) {
-          if (visibleMap[parent.path]) {
-            visibleMap[parent.path] = 0;
-            lightList.push(parent);
-          }
-          if (lightList.indexOf(newItem) === -1 && isVisibleInTree(newItem)) {
-            lightList.push(newItem);
-          }
-          parent = parent.parent;
-        }
+  }), state = _React$useState[0], setState = _React$useState[1];
+
+  // DOM refs
+  var filterInputRef = React.useRef(null);
+  var containerDomRef = React.useRef(null);
+  var listRef = React.useRef(null);
+  var backBtnRef = React.useRef(null);
+  var qrcodeDialogRef = React.useRef(null);
+  var contextMenuRef = React.useRef(null);
+  var headContextMenuRef = React.useRef(null);
+  var saveSessionsModalRef = React.useRef(null);
+  var sessionsNameInputRef = React.useRef(null);
+
+  // Mutable instance refs
+  var draggerRef = React.useRef(null);
+  var containerRef = React.useRef(null);
+  var $contentRef = React.useRef(null);
+  var isShownBtnRef = React.useRef(false);
+  var visibleListRef = React.useRef(null);
+  var startIndexRef = React.useRef(null);
+  var endIndexRef = React.useRef(null);
+  var currentFocusItemRef = React.useRef(null);
+  var curHeadColRef = React.useRef(null);
+  var treeTargetRef = React.useRef(null);
+  var isTreeLeafNodeRef = React.useRef(false);
+  var sessionsListRef = React.useRef(null);
+  var pendingSaveRef = React.useRef(false);
+  var curComposerReqIdRef = React.useRef(null);
+  var delayCtxTimerRef = React.useRef(null);
+  var scrollTimerRef = React.useRef(null);
+  var networkStateChangeTimerRef = React.useRef(null);
+  var willResortRef = React.useRef(true);
+  var hideBackBtnFnRef = React.useRef(null);
+
+  // Initialize dragger lazily
+  if (!draggerRef.current) {
+    var dragger = settings.getDragger();
+    dragger.onDrop = dragger.onDrop.bind({
+      onColumnsResort: function () {
+        setState(function (s) { return Object.assign({}, s, { columns: settings.getSelectedColumns() }); });
       }
     });
-    var overCount = Math.floor((lightList.length - 60) / 2);
-    if (overCount > 0) {
-      lightList = lightList.slice(overCount, -overCount);
-    }
-    lightList = lightList
-      .map(function (item) {
-        var elem;
-        if (item.data) {
-          elem = $('tr[data-id="' + item.data.id + '"]:not(.highlight)');
-        } else {
-          elem = $('tr[data-tree="' + item.path + '"]:not(.highlight)');
-        }
-        if (elem.length) {
-          return elem.addClass('highlight');
-        }
-      })
-      .filter(util.noop);
-    if (lightList.length) {
-      setTimeout(function () {
-        lightList.forEach(removeHighlight);
-      }, 800);
-    }
-  },
-  getActivedList: function (item) {
-    var modal = this.props.modal;
+    draggerRef.current = dragger;
+  }
+
+  var getActivedList = function (item) {
+    var modal = props.modal;
     return getFocusItemList(item) || (modal && modal.getSelectedList());
-  },
-  componentDidMount: function () {
-    var self = this;
-    var timer;
-    events.on('hashFilterChange', function () {
-      self.setState({});
-    });
-    events.on('onColumnsChanged', function () {
-      self.setState({ columns: settings.getSelectedColumns() });
-    });
-    events.on('onColumnTitleChange', function () {
-      self.setState({});
-    });
-    events.on('changeRecordState', function (_, type) {
-      self.setState({ record: type }, self.updateList);
-    });
-    events.on('selectedIndex', function (_, index) {
-      var list = self.props.modal.getList();
-      var item = list && (list[index] || list[list.length - 1]);
-      item && self.triggerActiveItem(item);
-    });
-    events.on('focusNetworkFilterInput', function() {
-      self.refs.filterInput.focus();
-    });
-    events.on('saveSessions', function (_, item) {
-      var list = self.getActivedList(item);
-      var len = list && list.length;
-      if (!len) {
-        return;
-      }
-      self._sessionsList = list;
-      self._pendingSave = false;
-      $(findDOMNode(self.refs.saveSessions)).modal('show');
-      setTimeout(function () {
-        var input = findDOMNode(self.refs.sessionsName);
-        input.focus();
-        input.select();
-      }, 500);
-    });
-    events.on('replayTreeView', function (_, dataId, count) {
-      var item = self.props.modal.getTreeNode(dataId);
-      var parent = item && item.parent;
-      if (!parent) {
-        return;
-      }
-      var list = parent.children.filter(isVisibleInTree);
-      item = list[list.length - 1];
-      item && self.scrollToRow(item, count);
-    });
-    var update = function () {
-      self.setState({});
-    };
-    var render = function () {
-      timer && clearTimeout(timer);
-      timer = setTimeout(update, 60);
-    };
-    self.container = $(findDOMNode(self.refs.container));
-    self.content = findDOMNode(self.refs.content);
-    var clickedCount = 0;
-    self.$content = $(self.content)
-      .on('dblclick', 'tr', function (e) {
-        if (clickedCount > 2) {
-          events.trigger('toggleDetailTab');
-        }
-      })
-      .on('click', 'tr', function (e) {
-        var id = this.getAttribute('data-id');
-        if (id) {
-          if (dataCenter.lastSelectedDataId != id) {
-            clickedCount = 0;
-            dataCenter.lastSelectedDataId = id;
-          }
-          ++clickedCount;
-          var item = self.props.modal.getItem(id);
-          self.onClick(e, item);
-        }
-      });
-    var toggleDraggable = function (e) {
-      var draggable = !e.shiftKey;
-      if (self.state.draggable === draggable) {
-        return;
-      }
-      self.setState({ draggable: draggable });
-    };
-    self.container
-      .on('keydown', function (e) {
-        var modal = self.props.modal;
-        toggleDraggable(e);
-        var item;
-        if (e.keyCode == 38) {
-          //up
-          if (e.ctrlKey || e.metaKey) {
-            item = modal.start();
-          } else {
-            item = modal.prev();
-          }
-        } else if (e.keyCode == 40) {
-          //down
-          if (e.ctrlKey || e.metaKey) {
-            item = modal.end();
-          } else {
-            item = modal.next();
-          }
-        }
+  };
 
-        if (item) {
-          self.onClick(e, item, true);
-          e.preventDefault();
-        }
-      })
-      .on('scroll', render)
-      .on('keyup', toggleDraggable)
-      .on('mouseover', toggleDraggable)
-      .on('mouseleave', toggleDraggable);
-
-    $(window).on('resize', render);
-    events.on('ensureSelectedItemVisible', function () {
-      var modal = self.props.modal;
-      var selected = self.props.modal.getSelectedList()[0];
-      if (selected && modal.isTreeView) {
-        selected = modal.getTreeNode(selected.id);
-      }
-      if (selected) {
-        self.scrollToRow(selected);
-      }
-    });
-    events.on('focusNetworkList', function () {
-      self.container.focus();
-    });
-    var curRemoteUrl;
-    var importRemoteUrl = function () {
-      var hash = location.hash.substring(1);
-      var index = hash.indexOf('?');
-      if (index === -1) {
-        return;
-      }
-      var sessionsUrl = util.parseQueryString(
-        hash.substring(index + 1),
-        null,
-        null,
-        decodeURIComponent
-      ).sessionsUrl;
-      if (
-        !/^https?:\/\/[^/]/i.test(sessionsUrl) ||
-        sessionsUrl === curRemoteUrl
-      ) {
-        return;
-      }
-      curRemoteUrl = sessionsUrl.replace(/#.*$/, '');
-      var url = curRemoteUrl;
-      if (curRemoteUrl.indexOf('&from_5b6af7b9884e1165') === -1) {
-        url += (url.indexOf('?') === -1 ? '?' : '') + '&from_5b6af7b9884e1165';
-      }
-      events.trigger('importSessionsFromUrl', url);
-    };
-    importRemoteUrl();
-    $(window).on('hashchange', importRemoteUrl);
-    var hideBackBtn = function() {
-      if (self.isShownBtn) {
-        self.isShownBtn = false;
-        self.refs.backBtn.hide();
-      }
-    };
-    self.hideBackBtn = hideBackBtn;
-    self.isShownBtn = false;
-    events.on('toggleBackToBottomBtn', function(_, show) {
-      if (show) {
-        if (!self.isShownBtn) {
-          self.isShownBtn = true;
-          self.refs.backBtn.show();
-        }
-      } else {
-        hideBackBtn();
-      }
-    });
-    events.on('checkViewInspectors', function(_, reqId) {
-      self._curComposerReqId = reqId && { reqId: reqId };
-      reqId && self.props.modal.getItem(reqId) && self.showViewInspectorsBtn(true);
-    });
-    events.on('setActiveSession', function(_, reqId) {
-      var item = self.props.modal.getItem(reqId);
-      item && self.triggerActiveItem(item);
-    });
-  },
-  onDragStart: function (e) {
-    var target = $(e.target).closest('.w-req-data-item');
-    var dataId = target.attr('data-id');
-    if (dataId) {
-      e.dataTransfer.setData('reqDataId', dataId);
-    }
-  },
-  getSelectedRows: function (item) {
-    var active = this.props.modal.getActive();
+  var getSelectedRows = function (item) {
+    var active = props.modal.getActive();
     if (!active || item === active) {
       return;
     }
     return [active, item];
-  },
-  onClick: function (e, item, hm) {
+  };
+
+  var clearSelection = function () {
+    props.modal.clearSelection();
+  };
+
+  var setSelected = function (item, unselect) {
+    if (item.selected) {
+      $contentRef.current.find('tr[data-id=' + item.id + ']').addClass('w-selected');
+    } else if (unselect) {
+      $contentRef.current.find('tr[data-id=' + item.id + ']').removeClass('w-selected');
+    }
+  };
+
+  var onClick = function (e, item, hm) {
     if (!item) {
       return;
     }
-    var self = this;
-    var modal = self.props.modal;
+    var modal = props.modal;
     var rows;
     var allowMultiSelect = e.ctrlKey || e.metaKey;
     if (hm) {
-      self.clearSelection();
-      this.$content.find('tr.w-selected').removeClass('w-selected');
+      clearSelection();
+      $contentRef.current.find('tr.w-selected').removeClass('w-selected');
       item.selected = true;
-      self.setSelected(item);
-    } else if (e.shiftKey && (rows = self.getSelectedRows(item))) {
-      this.$content.find('tr.w-selected').removeClass('w-selected');
-      modal.setSelectedList(rows[0], rows[1], self.setSelected);
+      setSelected(item);
+    } else if (e.shiftKey && (rows = getSelectedRows(item))) {
+      $contentRef.current.find('tr.w-selected').removeClass('w-selected');
+      modal.setSelectedList(rows[0], rows[1], setSelected);
     } else {
       if (!allowMultiSelect) {
-        this.$content.find('tr.w-selected').removeClass('w-selected');
-        self.clearSelection();
+        $contentRef.current.find('tr.w-selected').removeClass('w-selected');
+        clearSelection();
       }
       item.selected = !allowMultiSelect || !item.selected;
-      self.setSelected(item, true);
+      setSelected(item, true);
     }
 
     modal.clearActive();
     item.active = item.selected;
-    hm && self.scrollToRow(item);
+    hm && scrollToRow(item);
     events.trigger('networkStateChange');
     events.trigger('selectedSessionChange', item);
-  },
-  setSelected: function (item, unselect) {
-    if (item.selected) {
-      this.$content.find('tr[data-id=' + item.id + ']').addClass('w-selected');
-    } else if (unselect) {
-      this.$content
-        .find('tr[data-id=' + item.id + ']')
-        .removeClass('w-selected');
-    }
-  },
-  clearSelection: function () {
-    this.props.modal.clearSelection();
-  },
-  getFilterList: function () {
-    var settings = dataCenter.getFilterText();
-    if (settings.disabledExcludeText) {
+  };
+
+  var getFilterList = function () {
+    var s = dataCenter.getFilterText();
+    if (s.disabledExcludeText) {
       return [];
     }
-    return settings.excludeText.trim().split(/\s+/g);
-  },
-  updateFilter: function (str) {
-    var settings = dataCenter.getFilterText();
-    settings.excludeText = str;
-    settings.disabledExcludeText = false;
-    dataCenter.setFilterText(settings);
+    return s.excludeText.trim().split(/\s+/g);
+  };
+
+  var updateFilter = function (str) {
+    var s = dataCenter.getFilterText();
+    s.excludeText = str;
+    s.disabledExcludeText = false;
+    dataCenter.setFilterText(s);
     events.trigger('filterChanged');
-  },
-  getActiveList: function (curItem) {
+  };
+
+  var getActiveList = function (curItem) {
     if (!curItem.selected) {
       return [curItem];
     }
-    return this.props.modal.getSelectedList();
-  },
-  removeAllSuchHost: function (item, justRemove) {
+    return props.modal.getSelectedList();
+  };
+
+  var removeAllSuchHost = function (item, justRemove) {
     var hostList = [];
-    var list = this.getActiveList(item);
+    var list = getActiveList(item);
     list.forEach(function (item) {
       var host = item.isHttps ? item.path : item.hostname;
       if (hostList.indexOf(host) === -1) {
         hostList.push(host);
       }
     });
-    this.props.modal.removeByHostList(hostList);
+    props.modal.removeByHostList(hostList);
     if (!justRemove) {
-      var filterList = this.getFilterList();
+      var filterList = getFilterList();
       hostList.forEach(function (host) {
         host = 'H:' + host;
         if (filterList.indexOf(host) === -1) {
           filterList.unshift(host);
         }
       });
-      this.updateFilter(filterList.join('\n'));
+      updateFilter(filterList.join('\n'));
       events.trigger('shakeSettings');
     }
     events.trigger('updateGlobal');
-  },
-  removeTreeNode: function (treeId, others) {
-    if (this.props.modal.removeTreeNode(treeId, others)) {
+  };
+
+  var removeTreeNode = function (treeId, others) {
+    if (props.modal.removeTreeNode(treeId, others)) {
       events.trigger('updateGlobal');
     }
-  },
-  removeAllSuchURL: function (item, justRemove) {
+  };
+
+  var removeAllSuchURL = function (item, justRemove) {
     var urlList = [];
-    var list = this.getActiveList(item);
+    var list = getActiveList(item);
     list.forEach(function (item) {
       var url = item.isHttps
         ? item.path
@@ -832,43 +570,135 @@ var ReqData = React.createClass({
         urlList.push(url);
       }
     });
-    this.props.modal.removeByUrlList(urlList);
+    props.modal.removeByUrlList(urlList);
     if (!justRemove) {
-      var filterList = this.getFilterList();
+      var filterList = getFilterList();
       urlList.forEach(function (url) {
         if (filterList.indexOf(url) === -1) {
           filterList.unshift(url);
         }
       });
-      this.updateFilter(filterList.join('\n'));
+      updateFilter(filterList.join('\n'));
       events.trigger('shakeSettings');
     }
     events.trigger('updateGlobal');
-  },
-  triggerActiveItem: function (item) {
-    this.onClick('', item, true);
+  };
+
+  var triggerActiveItem = function (item) {
+    onClick('', item, true);
     events.trigger('networkStateChange');
-  },
-  onClickHeadMenu: function(action) {
-    var col = this.curHeadCol;
+  };
+
+  var onClickHeadMenu = function (action) {
+    var col = curHeadColRef.current;
     if (col) {
       settings.setWidth(col.name, action);
-      this.setState({columns: settings.getSelectedColumns()});
+      setState(function (s) { return Object.assign({}, s, { columns: settings.getSelectedColumns() }); });
     }
-  },
-  onClickContextMenu: function (action, e, parentAction, name) {
-    var self = this;
-    var item = self.currentFocusItem;
-    var modal = self.props.modal;
-    var treeId = self.treeTarget;
+  };
+
+  var showViewInspectorsBtn = function (visible) {
+    var composerReqId = curComposerReqIdRef.current;
+    if (composerReqId && composerReqId.visible !== visible) {
+      events.trigger('showViewInspectorsBtn', visible);
+      composerReqId.visible = visible;
+    }
+  };
+
+  var getVisibleList = function () {
+    var modal = props.modal;
+    return modal.isTreeView
+      ? modal.getTree().list.filter(isVisibleInTree)
+      : modal.getList().filter(isVisible);
+  };
+
+  var getTreeNode = function (e) {
+    var modal = props.modal;
+    if (typeof e === 'string') {
+      return modal.getTreeNode(e);
+    }
+    var elem = $(e.target).closest('.w-req-data-item');
+    return modal.getTreeNode(elem.attr('data-tree'));
+  };
+
+  var toggleNode = function (e) {
+    var node = getTreeNode(e);
+    if (node) {
+      if (node.expand) {
+        util.collapse(node);
+      } else {
+        util.expand(node);
+      }
+      setState(function (s) { return Object.assign({}, s); });
+    }
+  };
+
+  var expandAll = function (e) {
+    if (!e) {
+      var root = props.modal.getTree();
+      root.children.forEach(util.expandAll);
+      return setState(function (s) { return Object.assign({}, s); });
+    }
+    var node = getTreeNode(e);
+    if (node) {
+      util.expandAll(node);
+      setState(function (s) { return Object.assign({}, s); });
+    }
+  };
+
+  var collapseAll = function (e) {
+    if (!e) {
+      var root = props.modal.getTree();
+      root.children.forEach(util.collapseAll);
+      return setState(function (s) { return Object.assign({}, s); });
+    }
+    var node = getTreeNode(e);
+    if (node) {
+      util.collapseAll(node);
+      setState(function (s) { return Object.assign({}, s); });
+    }
+  };
+
+  var scrollToRow = function (target, count) {
+    if (target && (target.id || (target.data && target.data.id))) {
+      var index = getVisibleList().indexOf(target);
+      if (index === -1) {
+        return;
+      }
+      target = index + (count > 0 ? count : 0);
+    }
+    try {
+      listRef.current.scrollToRow(target);
+    } catch (e) {}
+    containerRef.current && containerRef.current.focus();
+  };
+
+  var updateList = function () {
+    listRef.current && listRef.current.forceUpdateGrid();
+    events.trigger('checkAtBottom');
+  };
+
+  var autoRefresh = function () {
+    if (containerRef.current) {
+      containerRef.current.find('.ReactVirtualized__Grid:first')[0].scrollTop = 100000000;
+    }
+    if (hideBackBtnFnRef.current) {
+      hideBackBtnFnRef.current();
+    }
+  };
+
+  var onClickContextMenu = function (action, e, parentAction, name) {
+    var item = currentFocusItemRef.current;
+    var modal = props.modal;
+    var treeId = treeTargetRef.current;
     var curUrl = (item && item.url) || (treeId && treeId + '/');
-    self.currentFocusItem = null;
+    currentFocusItemRef.current = null;
     switch (parentAction || action) {
     case 'New Tab':
       curUrl && window.open(curUrl);
       break;
     case 'QR Code':
-      self.refs.qrcodeDialog.show(curUrl);
+      qrcodeDialogRef.current.show(curUrl);
       break;
     case 'Preview':
       util.openPreview(item);
@@ -880,15 +710,15 @@ var ReqData = React.createClass({
       events.trigger('switchTreeView');
       break;
     case 'Overview':
-      self.triggerActiveItem(item);
+      triggerActiveItem(item);
       events.trigger('showOverview');
       break;
     case 'Inspectors':
-      self.triggerActiveItem(item);
+      triggerActiveItem(item);
       events.trigger('showInspectors');
       break;
     case 'Timeline':
-      self.triggerActiveItem(item);
+      triggerActiveItem(item);
       events.trigger('showTimeline');
       break;
     case 'Composer':
@@ -897,14 +727,14 @@ var ReqData = React.createClass({
       break;
     case 'Mark':
     case 'Unmark':
-      var list = this.getActivedList(item);
+      var list = getActivedList(item);
       if (list) {
         var isMark = action === 'Mark';
         list.forEach(function (item) {
           item.mark = isMark;
         });
       }
-      this.setState({});
+      setState(function (s) { return Object.assign({}, s); });
       break;
     case 'Replay':
       events.trigger('replaySessions', [item, e.shiftKey]);
@@ -913,9 +743,9 @@ var ReqData = React.createClass({
       events.trigger('replaySessions', [item, true]);
       break;
     case 'Export':
-      if (self.treeTarget && !self.isTreeLeafNode) {
+      if (treeTargetRef.current && !isTreeLeafNodeRef.current) {
         events.trigger('exportSessions', [
-          modal.getListByPath(self.treeTarget)
+          modal.getListByPath(treeTargetRef.current)
         ]);
       } else {
         events.trigger('exportSessions', item);
@@ -938,20 +768,20 @@ var ReqData = React.createClass({
       events.trigger('filterSessions', e);
       break;
     case 'removeAllSuchHost':
-      curUrl && self.removeAllSuchHost(item, true);
+      curUrl && removeAllSuchHost(item, true);
       break;
     case 'removeAllSuchURL':
-      curUrl && self.removeAllSuchURL(item || curUrl, true);
+      curUrl && removeAllSuchURL(item || curUrl, true);
       break;
     case 'excludeHost':
-      curUrl && self.removeAllSuchHost(item);
+      curUrl && removeAllSuchHost(item);
       break;
     case 'excludeUrl':
-      curUrl && self.removeAllSuchURL(item || curUrl);
+      curUrl && removeAllSuchURL(item || curUrl);
       break;
     case 'One':
       if (treeId) {
-        self.removeTreeNode(treeId);
+        removeTreeNode(treeId);
       } else {
         events.trigger('removeIt', item);
       }
@@ -961,7 +791,7 @@ var ReqData = React.createClass({
       break;
     case 'Others':
       if (treeId) {
-        self.removeTreeNode(treeId, true);
+        removeTreeNode(treeId, true);
       } else {
         events.trigger('removeOthers', item);
       }
@@ -985,25 +815,26 @@ var ReqData = React.createClass({
         name: name,
         activeItem: item,
         activeList: modal.getTreeLeafs(treeId),
-        selectedList: self.props.modal.getSelectedList()
+        selectedList: props.modal.getSelectedList()
       });
       break;
     case 'Expand':
     case 'Collapse':
-      self.toggleNode(treeId);
+      toggleNode(treeId);
       break;
     case 'Expand All':
-      self.expandAll(treeId);
+      expandAll(treeId);
       break;
     case 'Collapse All':
-      self.collapseAll(treeId);
+      collapseAll(treeId);
       break;
     case 'Mock':
       events.trigger('showMockDialog', {item: item});
       break;
     }
-  },
-  onHeadCtxMenu: function(e) {
+  };
+
+  var onHeadCtxMenu = function (e) {
     e.preventDefault();
     var name = $(e.target).closest('th').attr('data-name');
     var col = settings.getColumn(name);
@@ -1011,14 +842,15 @@ var ReqData = React.createClass({
     if (!menus) {
       return;
     }
-    this.curHeadCol = col;
+    curHeadColRef.current = col;
     var data = util.getMenuPosition(e, 130, 310);
     data.list = menus;
     data.radio = true;
     data.className = 'w-ctx-radio-list';
-    this.refs.headContextMenu.show(data);
-  },
-  onContextMenu: function (e) {
+    headContextMenuRef.current.show(data);
+  };
+
+  var onContextMenu = function (e) {
     var target = $(e.target);
     var nodeName =  target.prop('nodeName');
     var el = target.closest('.w-req-data-item');
@@ -1026,18 +858,17 @@ var ReqData = React.createClass({
     if (!el.length) {
       el = target.closest('.w-req-table');
     }
-    var modal = this.props.modal;
+    var modal = props.modal;
     var dataId = el.attr('data-id');
-    clearTimeout(this._delayCtxTimer);
+    clearTimeout(delayCtxTimerRef.current);
     if (!modal.isTreeView && !dataId) {
-      var con = this.container.find('.ReactVirtualized__Grid:first');
+      var con = containerRef.current.find('.ReactVirtualized__Grid:first');
       if (con.length && document.elementFromPoint && con[0].offsetHeight < con[0].scrollHeight) {
-        var self = this;
         var pageX = e.pageX;
         var pageY = e.pageY;
-        this._delayCtxTimer = setTimeout(function () {
+        delayCtxTimerRef.current = setTimeout(function () {
           target = $(document.elementFromPoint(pageX, pageY)).closest('.w-req-data-item')[0];
-          target && self.onContextMenu({
+          target && onContextMenu({
             target: target,
             pageX: pageX,
             pageY: pageY,
@@ -1052,8 +883,8 @@ var ReqData = React.createClass({
     var disabled = !item;
     var cellText = item && (nodeName === 'TD' || nodeName === 'TH') && getCellText(target);
     var treeNodeData = modal.isTreeView && modal.getTreeNode(treeId);
-    this.treeTarget = null;
-    this.currentFocusItem = item;
+    treeTargetRef.current = null;
+    currentFocusItemRef.current = item;
     var clickBlank = disabled && !treeNodeData;
     var list0 = contextMenuList[0].list;
     list0[4].disabled = clickBlank || !/^https?:\/\//.test(treeId || item.url);
@@ -1088,8 +919,8 @@ var ReqData = React.createClass({
         break;
       case 'URL':
         menu.copyText = util.getUrl(
-            (item && item.url.replace(/[?#].*$/, '')) || treeUrl
-          );
+          (item && item.url.replace(/[?#].*$/, '')) || treeUrl
+        );
         menu.disabled = isTreeNode;
         break;
       case 'Host':
@@ -1199,8 +1030,8 @@ var ReqData = React.createClass({
       var isLeaf = treeNodeData.data;
       var expand = treeNodeData.expand;
 
-      this.treeTarget = treeId;
-      this.isTreeLeafNode = isLeaf;
+      treeTargetRef.current = treeId;
+      isTreeLeafNodeRef.current = isLeaf;
       treeList[0].disabled = expand || isLeaf;
       treeList[1].disabled = !expand || isLeaf;
       treeList[2].disabled = isLeaf;
@@ -1238,26 +1069,23 @@ var ReqData = React.createClass({
     var data = util.getMenuPosition(e, 110, height);
     data.list = contextMenuList;
     data.className = data.marginRight < 360 ? 'w-ctx-menu-left' : '';
-    this.refs.contextMenu.show(data);
-  },
-  updateList: function () {
-    this.refs.content.refs.list.forceUpdateGrid();
-    events.trigger('checkAtBottom');
-  },
-  onFilterChange: function (keyword) {
-    var self = this;
+    contextMenuRef.current.show(data);
+  };
+
+  var onFilterChange = function (keyword) {
     var filterBody = BODY_FILTER.test(keyword);
-    clearTimeout(self.networkStateChangeTimer);
-    !filterBody && self.props.modal.search(keyword);
-    self.networkStateChangeTimer = setTimeout(function () {
-      filterBody && self.props.modal.search(keyword);
-      self.setState({ filterText: keyword }, self.updateList);
+    clearTimeout(networkStateChangeTimerRef.current);
+    !filterBody && props.modal.search(keyword);
+    networkStateChangeTimerRef.current = setTimeout(function () {
+      filterBody && props.modal.search(keyword);
+      setState(function (s) { return Object.assign({}, s, { filterText: keyword }); });
+      setTimeout(updateList, 0);
       events.trigger('networkStateChange');
     }, 600);
-  },
-  onFilterTypeChange: function (type) {
-    var self = this;
-    var baseDom = self.container;
+  };
+
+  var onFilterTypeChange = function (type) {
+    var baseDom = containerRef.current;
     var atBottom;
     if (baseDom) {
       baseDom = baseDom.find('.ReactVirtualized__Grid:first');
@@ -1270,31 +1098,38 @@ var ReqData = React.createClass({
         atBottom = true;
       }
     }
-    self.props.modal.setFilterType(type);
-    self.setState({ filterType: type }, function() {
-      self.updateList();
+    props.modal.setFilterType(type);
+    setState(function (s) { return Object.assign({}, s, { filterType: type }); });
+    setTimeout(function () {
+      updateList();
       if (atBottom) {
-        self.autoRefresh();
-        self._scrollTimer = setTimeout(self.autoRefresh, 30);
+        autoRefresh();
+        scrollTimerRef.current = setTimeout(autoRefresh, 30);
       } else {
-        clearTimeout(self._scrollTimer);
+        clearTimeout(scrollTimerRef.current);
       }
-    });
-  },
-  onFilterKeyDown: function (e) {
+    }, 0);
+  };
+
+  var onFilterKeyDown = function (e) {
     if (e.keyCode !== 13 || !CMD_RE.test(e.target.value)) {
       return;
     }
     dataCenter.setDumpCount(parseInt(RegExp.$1, 10));
-    this.props.modal.clear();
-    this.refs.filterInput.clearFilterText();
-  },
-  autoRefresh: function () {
-    this.container.find('.ReactVirtualized__Grid:first')[0].scrollTop = 100000000;
-    this.hideBackBtn();
-  },
-  orderBy: function (e) {
-    var target = this.willResort && $(e.target).closest('th')[0];
+    props.modal.clear();
+    filterInputRef.current && filterInputRef.current.clearFilterText();
+  };
+
+  var onDragStart = function (e) {
+    var target = $(e.target).closest('.w-req-data-item');
+    var dataId = target.attr('data-id');
+    if (dataId) {
+      e.dataTransfer.setData('reqDataId', dataId);
+    }
+  };
+
+  var orderBy = function (e) {
+    var target = willResortRef.current && $(e.target).closest('th')[0];
     if (!target) {
       return;
     }
@@ -1325,16 +1160,19 @@ var ReqData = React.createClass({
         });
       }
     });
-    this.props.modal.setSortColumns(sortColumns);
-    this.setState({});
-  },
-  onColumnsResort: function () {
-    this.setState({ columns: settings.getSelectedColumns() });
-  },
-  onMouseDown: function (e) {
-    this.willResort = e.target.className !== 'w-header-drag-block';
-  },
-  onReplay: function (e) {
+    props.modal.setSortColumns(sortColumns);
+    setState(function (s) { return Object.assign({}, s); });
+  };
+
+  var onColumnsResort = function () {
+    setState(function (s) { return Object.assign({}, s, { columns: settings.getSelectedColumns() }); });
+  };
+
+  var onMouseDown = function (e) {
+    willResortRef.current = e.target.className !== 'w-header-drag-block';
+  };
+
+  var onReplay = function (e) {
     if (!e.metaKey && !e.ctrlKey) {
       return;
     }
@@ -1350,8 +1188,9 @@ var ReqData = React.createClass({
       e.preventDefault();
       events.trigger('abortRequest');
     }
-  },
-  renderColumn: function (col) {
+  };
+
+  var renderColumn = function (col) {
     var name = col.name;
     var style = getColStyle(col);
     if (columnState[name]) {
@@ -1365,8 +1204,8 @@ var ReqData = React.createClass({
     }
     return (
       <th
-        onMouseDown={this.onMouseDown}
-        {...this.state.dragger}
+        onMouseDown={onMouseDown}
+        {...draggerRef.current}
         data-name={name}
         draggable={true}
         key={name}
@@ -1378,94 +1217,40 @@ var ReqData = React.createClass({
         <Spinner order={columnState[name]} />
       </th>
     );
-  },
-  scrollToRow: function (target, count) {
-    if (target && (target.id || (target.data && target.data.id))) {
-      var index = this.getVisibleList().indexOf(target);
-      if (index === -1) {
-        return;
-      }
-      target = index + (count > 0 ? count : 0);
-    }
-    try {
-      this.refs.content.refs.list.scrollToRow(target);
-    } catch (e) {}
-    this.container.focus();
-  },
-  getTreeNode: function (e) {
-    var modal = this.props.modal;
-    if (typeof e === 'string') {
-      return modal.getTreeNode(e);
-    }
-    var elem = $(e.target).closest('.w-req-data-item');
-    return modal.getTreeNode(elem.attr('data-tree'));
-  },
-  toggleNode: function (e) {
-    var node = this.getTreeNode(e);
-    if (node) {
-      if (node.expand) {
-        util.collapse(node);
-      } else {
-        util.expand(node);
-      }
-      this.setState({});
-    }
-  },
-  expandAll: function (e) {
-    if (!e) {
-      var root = this.props.modal.getTree();
-      root.children.forEach(util.expandAll);
-      return this.setState({});
-    }
-    var node = this.getTreeNode(e);
-    if (node) {
-      util.expandAll(node);
-      this.setState({});
-    }
-  },
-  collapseAll: function (e) {
-    if (!e) {
-      var root = this.props.modal.getTree();
-      root.children.forEach(util.collapseAll);
-      return this.setState({});
-    }
-    var node = this.getTreeNode(e);
-    if (node) {
-      util.collapseAll(node);
-      this.setState({});
-    }
-  },
-  saveSessions: function (e) {
-    var self = this;
-    if (self._pendingSave || (e && e.type !== 'click' && e.keyCode !== 13)) {
+  };
+
+  var saveSessions = function (e) {
+    if (pendingSaveRef.current || (e && e.type !== 'click' && e.keyCode !== 13)) {
       return;
     }
-    var list = self._sessionsList;
-    self._pendingSave = true;
+    var list = sessionsListRef.current;
+    pendingSaveRef.current = true;
     dataCenter.saveSessions(JSON.stringify({
-      filename: self.state.sessionsName.trim(),
+      filename: state.sessionsName.trim(),
       sessions: list
     }), function (data, xhr) {
-      self._pendingSave = false;
+      pendingSaveRef.current = false;
       if (!data) {
         return util.showSystemError(xhr);
       }
       if (data.em) {
         return message.error(data.em);
       }
-      $(findDOMNode(self.refs.saveSessions)).modal('hide');
-      self._sessionsList = null;
-      self.setState({ sessionsName: '' });
+      $(saveSessionsModalRef.current).modal('hide');
+      sessionsListRef.current = null;
+      setState(function (s) { return Object.assign({}, s, { sessionsName: '' }); });
       events.trigger('shakeSavedTab');
       events.trigger('savedSessionsChanged');
       message.success('Sessions saved successfully');
     });
-  },
-  preventBlur: function (e) {
+  };
+
+  var preventBlur = function (e) {
     e.target.nodeName != 'INPUT' && e.preventDefault();
-  },
-  renderTreeNode: function (item, options) {
-    var draggable = this.state.draggable;
+  };
+
+  var renderTreeNode = function (item, options) {
+    var draggable = state.draggable;
     var style = options.style;
     var leaf = item.data;
     var className = leaf ? getClassName(leaf) : '';
@@ -1479,7 +1264,7 @@ var ReqData = React.createClass({
         data-id={leaf && leaf.id}
         data-tree={item.path}
         draggable={leaf && draggable}
-        onClick={leaf ? null : this.toggleNode}
+        onClick={leaf ? null : toggleNode}
         title={leaf ? util.getUrl(leaf.url) : value}
         onKeyDown={function () {}}
       >
@@ -1489,185 +1274,478 @@ var ReqData = React.createClass({
         {value.length > 320 ? value.substring(0, 320) + '...' : value}
       </tr>
     );
-  },
-  enableRecord: function () {
-    events.trigger('enableRecord');
-  },
-  getVisibleList: function () {
-    var modal = this.props.modal;
-    return modal.isTreeView
-      ? modal.getTree().list.filter(isVisibleInTree)
-      : modal.getList().filter(isVisible);
-  },
-  filterSessionsName: function (e) {
-    this.setState({ sessionsName: util.formatFilename(e.target.value) });
-  },
-  showViewInspectorsBtn: function(visible) {
-    var composerReqId = this._curComposerReqId;
-    if (composerReqId && composerReqId.visible !== visible) {
-      events.trigger('showViewInspectorsBtn', visible);
-      composerReqId.visible = visible;
-    }
-  },
-  render: function () {
-    var self = this;
-    var state = this.state;
-    var modal = self.props.modal;
-    var isTreeView = modal.isTreeView;
-    var list = this.getVisibleList();
-    var hasKeyword = modal.hasKeyword();
-    var draggable = state.draggable;
-    var columnList = state.columns.list;
-    var colStyle = state.columns.style;
-    var filterText = (state.filterText || '').trim();
-    var record = state.record;
-    var notQuery = storage.get('urlType') === '-';
-    var composerReqId = self._curComposerReqId;
-    var len = list.length;
-    var hasChanged = !len;
-    self.startIndex = null;
-    self.endIndex = null;
-    self.visibleList = list;
-    hasChanged && self.showViewInspectorsBtn(false);
+  };
 
-    return (
-      <div className={'fill w-req-data-con v-box' + (self.props.hide ? ' hide' : '')}>
-        <div
-          className="w-req-data-ctn fill v-box"
-          style={colStyle}
-        >
-          {record ? (
-            <div className="w-record-status">
-              {record === 'stop' ? 'Recording stopped' : 'Recording paused'}
-              <button className="btn btn-primary" onClick={self.enableRecord}>
-                Enable
-              </button>
-            </div>
-          ) : null}
-          <div className={'w-req-data-headers' + (isTreeView ? ' hide' : '')}>
-            <table className="table">
-              <thead>
-                <tr onClick={self.orderBy} onContextMenu={self.onHeadCtxMenu}>
-                  <th className="order" data-name="order">#</th>
-                  {columnList.map(self.renderColumn)}
-                </tr>
-              </thead>
-            </table>
-          </div>
-          <div
-            ref="container"
-            tabIndex="0"
-            onContextMenu={self.onContextMenu}
-            onKeyDown={self.onReplay}
-            style={{
-              background:
-                dataCenter.hashFilterObj || filterText || state.filterType
-                  ? 'var(--b-filtered)'
-                  : undefined
-            }}
-            className={
-              'w-req-data-list fill' + (isTreeView ? ' w-tree-view-list' : '')
+  var enableRecord = function () {
+    events.trigger('enableRecord');
+  };
+
+  var filterSessionsName = function (e) {
+    setState(function (s) { return Object.assign({}, s, { sessionsName: util.formatFilename(e.target.value) }); });
+  };
+
+  React.useEffect(function () {
+    var timer;
+    events.on('hashFilterChange', function () {
+      setState(function (s) { return Object.assign({}, s); });
+    });
+    events.on('onColumnsChanged', function () {
+      setState(function (s) { return Object.assign({}, s, { columns: settings.getSelectedColumns() }); });
+    });
+    events.on('onColumnTitleChange', function () {
+      setState(function (s) { return Object.assign({}, s); });
+    });
+    events.on('changeRecordState', function (_, type) {
+      setState(function (s) { return Object.assign({}, s, { record: type }); });
+      setTimeout(updateList, 0);
+    });
+    events.on('selectedIndex', function (_, index) {
+      var list = props.modal.getList();
+      var item = list && (list[index] || list[list.length - 1]);
+      item && triggerActiveItem(item);
+    });
+    events.on('focusNetworkFilterInput', function() {
+      filterInputRef.current && filterInputRef.current.focus();
+    });
+    events.on('saveSessions', function (_, item) {
+      var list = getActivedList(item);
+      var len = list && list.length;
+      if (!len) {
+        return;
+      }
+      sessionsListRef.current = list;
+      pendingSaveRef.current = false;
+      $(saveSessionsModalRef.current).modal('show');
+      setTimeout(function () {
+        var input = sessionsNameInputRef.current;
+        if (input) {
+          input.focus();
+          input.select();
+        }
+      }, 500);
+    });
+    events.on('replayTreeView', function (_, dataId, count) {
+      var item = props.modal.getTreeNode(dataId);
+      var parent = item && item.parent;
+      if (!parent) {
+        return;
+      }
+      var list = parent.children.filter(isVisibleInTree);
+      item = list[list.length - 1];
+      item && scrollToRow(item, count);
+    });
+    var update = function () {
+      setState(function (s) { return Object.assign({}, s); });
+    };
+    var render = function () {
+      timer && clearTimeout(timer);
+      timer = setTimeout(update, 60);
+    };
+    var container = $(containerDomRef.current);
+    containerRef.current = container;
+    var contentEl = container.parent().find('.w-req-data-list')[0] || containerDomRef.current;
+    $contentRef.current = $(contentEl);
+    var clickedCount = 0;
+    $contentRef.current
+      .on('dblclick', 'tr', function (e) {
+        if (clickedCount > 2) {
+          events.trigger('toggleDetailTab');
+        }
+      })
+      .on('click', 'tr', function (e) {
+        var id = this.getAttribute('data-id');
+        if (id) {
+          if (dataCenter.lastSelectedDataId != id) {
+            clickedCount = 0;
+            dataCenter.lastSelectedDataId = id;
+          }
+          ++clickedCount;
+          var item = props.modal.getItem(id);
+          onClick(e, item);
+        }
+      });
+    var toggleDraggable = function (e) {
+      var draggable = !e.shiftKey;
+      setState(function (s) {
+        if (s.draggable === draggable) {
+          return s;
+        }
+        return Object.assign({}, s, { draggable: draggable });
+      });
+    };
+    container
+      .on('keydown', function (e) {
+        var modal = props.modal;
+        toggleDraggable(e);
+        var item;
+        if (e.keyCode == 38) {
+          if (e.ctrlKey || e.metaKey) {
+            item = modal.start();
+          } else {
+            item = modal.prev();
+          }
+        } else if (e.keyCode == 40) {
+          if (e.ctrlKey || e.metaKey) {
+            item = modal.end();
+          } else {
+            item = modal.next();
+          }
+        }
+
+        if (item) {
+          onClick(e, item, true);
+          e.preventDefault();
+        }
+      })
+      .on('scroll', render)
+      .on('keyup', toggleDraggable)
+      .on('mouseover', toggleDraggable)
+      .on('mouseleave', toggleDraggable);
+
+    $(window).on('resize', render);
+    events.on('ensureSelectedItemVisible', function () {
+      var modal = props.modal;
+      var selected = props.modal.getSelectedList()[0];
+      if (selected && modal.isTreeView) {
+        selected = modal.getTreeNode(selected.id);
+      }
+      if (selected) {
+        scrollToRow(selected);
+      }
+    });
+    events.on('focusNetworkList', function () {
+      containerRef.current && containerRef.current.focus();
+    });
+    var curRemoteUrl;
+    var importRemoteUrl = function () {
+      var hash = location.hash.substring(1);
+      var index = hash.indexOf('?');
+      if (index === -1) {
+        return;
+      }
+      var sessionsUrl = util.parseQueryString(
+        hash.substring(index + 1),
+        null,
+        null,
+        decodeURIComponent
+      ).sessionsUrl;
+      if (
+        !/^https?:\/\/[^/]/i.test(sessionsUrl) ||
+        sessionsUrl === curRemoteUrl
+      ) {
+        return;
+      }
+      curRemoteUrl = sessionsUrl.replace(/#.*$/, '');
+      var url = curRemoteUrl;
+      if (curRemoteUrl.indexOf('&from_5b6af7b9884e1165') === -1) {
+        url += (url.indexOf('?') === -1 ? '?' : '') + '&from_5b6af7b9884e1165';
+      }
+      events.trigger('importSessionsFromUrl', url);
+    };
+    importRemoteUrl();
+    $(window).on('hashchange', importRemoteUrl);
+    var hideBackBtn = function() {
+      if (isShownBtnRef.current) {
+        isShownBtnRef.current = false;
+        backBtnRef.current && backBtnRef.current.hide();
+      }
+    };
+    hideBackBtnFnRef.current = hideBackBtn;
+    isShownBtnRef.current = false;
+    events.on('toggleBackToBottomBtn', function(_, show) {
+      if (show) {
+        if (!isShownBtnRef.current) {
+          isShownBtnRef.current = true;
+          backBtnRef.current && backBtnRef.current.show();
+        }
+      } else {
+        hideBackBtn();
+      }
+    });
+    events.on('checkViewInspectors', function(_, reqId) {
+      curComposerReqIdRef.current = reqId && { reqId: reqId };
+      reqId && props.modal.getItem(reqId) && showViewInspectorsBtn(true);
+    });
+    events.on('setActiveSession', function(_, reqId) {
+      var item = props.modal.getItem(reqId);
+      item && triggerActiveItem(item);
+    });
+  }, []);
+
+  React.useEffect(function () {
+    isShownBtnRef.current && events.trigger('checkAtBottom');
+    if (storage.get('disabledHNR') === '1') {
+      return;
+    }
+    var modal = props.modal;
+    if (!modal.isTreeView || !visibleListRef.current || startIndexRef.current == null) {
+      return;
+    }
+    var curNewIdList = dataCenter.curNewIdList;
+    if (!curNewIdList || !curNewIdList.length) {
+      return;
+    }
+    dataCenter.curNewIdList = null;
+    var leafMap = {};
+    var visibleMap = {};
+    var list = visibleListRef.current;
+    var lightList = [];
+    var visibleLeafMap = {};
+    var item;
+    for (var i = startIndexRef.current; i <= endIndexRef.current; i++) {
+      item = list[i];
+      if (item) {
+        if (!item.parent) {
+          $.extend(leafMap, item.map);
+          visibleMap[item.path] = 1;
+        } else if (!item.data) {
+          visibleMap[item.path] = 1;
+        } else if (isVisibleInTree(item)) {
+          visibleLeafMap[item.data.id] = 1;
+          if (curNewIdList.indexOf(item.data.id) !== -1) {
+            lightList.push(item);
+          }
+        }
+      }
+    }
+    var overflow = dataCenter.overflowCount();
+    if (overflow > 0) {
+      var hasChanged;
+      var allList = modal.list;
+      var len = allList.length;
+      for (i = 0; i < len; i++) {
+        item = allList[i];
+        if (
+          item.hide ||
+          (!item.active && !visibleLeafMap[item.id] && !leafMap[item.id])
+        ) {
+          allList.splice(i, 1);
+          --overflow;
+          --i;
+          --len;
+          hasChanged = true;
+          if (overflow <= 0) {
+            break;
+          }
+        }
+      }
+      if (overflow > 0) {
+        len = allList.length;
+        for (i = 0; i < len; i++) {
+          item = allList[i];
+          if (!item.active && !visibleLeafMap[item.id]) {
+            allList.splice(i, 1);
+            --overflow;
+            --i;
+            --len;
+            hasChanged = true;
+            if (overflow <= 0) {
+              break;
             }
-            onDragStart={self.onDragStart}
-          >
-            <RV.AutoSizer ref="content">
-              {function (size) {
-                return (
-                  <RV.List
-                    ref="list"
-                    rowHeight={isTreeView ? TREE_ROW_HEIGHT : 28}
-                    width={size.width}
-                    height={size.height}
-                    rowCount={len}
-                    rowRenderer={function (options) {
-                      var index = options.index;
-                      var item = list[index];
-                      if (composerReqId && item.id === composerReqId.reqId) {
-                        hasChanged = true;
-                        self.showViewInspectorsBtn(true);
-                      }
-                      if (isTreeView) {
-                        if (self.startIndex == null) {
-                          self.startIndex = index;
-                        }
-                        self.endIndex = index;
-                        return self.renderTreeNode(item, options);
-                      }
-                      var order = hasKeyword ? index + 1 : item.order;
-                      !hasChanged && index === len - 1 && self.showViewInspectorsBtn(false);
-                      return (
-                        <Row
-                          style={options.style}
-                          key={options.key}
-                          order={order}
-                          columnList={columnList}
-                          draggable={draggable}
-                          notQuery={notQuery}
-                          item={item}
-                        />
-                      );
-                    }}
-                  />
-                );
-              }}
-            </RV.AutoSizer>
+          }
+        }
+      }
+      if (hasChanged) {
+        modal.updateTree();
+        events.trigger('updateGlobal');
+      }
+    }
+    curNewIdList.forEach(function (id) {
+      var newItem = leafMap[id];
+      if (newItem) {
+        var parent = newItem.parent;
+        while (parent) {
+          if (visibleMap[parent.path]) {
+            visibleMap[parent.path] = 0;
+            lightList.push(parent);
+          }
+          if (lightList.indexOf(newItem) === -1 && isVisibleInTree(newItem)) {
+            lightList.push(newItem);
+          }
+          parent = parent.parent;
+        }
+      }
+    });
+    var overCount = Math.floor((lightList.length - 60) / 2);
+    if (overCount > 0) {
+      lightList = lightList.slice(overCount, -overCount);
+    }
+    lightList = lightList
+      .map(function (item) {
+        var elem;
+        if (item.data) {
+          elem = $('tr[data-id="' + item.data.id + '"]:not(.highlight)');
+        } else {
+          elem = $('tr[data-tree="' + item.path + '"]:not(.highlight)');
+        }
+        if (elem.length) {
+          return elem.addClass('highlight');
+        }
+      })
+      .filter(util.noop);
+    if (lightList.length) {
+      setTimeout(function () {
+        lightList.forEach(removeHighlight);
+      }, 800);
+    }
+  });
+
+  // render
+  var modal = props.modal;
+  var isTreeView = modal.isTreeView;
+  var list = getVisibleList();
+  var hasKeyword = modal.hasKeyword();
+  var draggable = state.draggable;
+  var columnList = state.columns.list;
+  var colStyle = state.columns.style;
+  var filterText = (state.filterText || '').trim();
+  var record = state.record;
+  var notQuery = storage.get('urlType') === '-';
+  var composerReqId = curComposerReqIdRef.current;
+  var len = list.length;
+  var hasChanged = !len;
+  startIndexRef.current = null;
+  endIndexRef.current = null;
+  visibleListRef.current = list;
+  hasChanged && showViewInspectorsBtn(false);
+
+  return (
+    <div className={'fill w-req-data-con v-box' + (props.hide ? ' hide' : '')}>
+      <div
+        className="w-req-data-ctn fill v-box"
+        style={colStyle}
+      >
+        {record ? (
+          <div className="w-record-status">
+            {record === 'stop' ? 'Recording stopped' : 'Recording paused'}
+            <button className="btn btn-primary" onClick={enableRecord}>
+              Enable
+            </button>
           </div>
+        ) : null}
+        <div className={'w-req-data-headers' + (isTreeView ? ' hide' : '')}>
+          <table className="table">
+            <thead>
+              <tr onClick={orderBy} onContextMenu={onHeadCtxMenu}>
+                <th className="order" data-name="order">#</th>
+                {columnList.map(renderColumn)}
+              </tr>
+            </thead>
+          </table>
         </div>
-        <BackToBottomBtn ref="backBtn" hide={isTreeView} onClick={this.autoRefresh} />
-        <FilterInput
-          ref="filterInput"
-          onKeyDown={this.onFilterKeyDown}
-          onChange={this.onFilterChange}
-          wStyle={colStyle}
-          addonHints={HINTS}
-          onFilterTypeChange={this.onFilterTypeChange}
-          hintKey="networkHintList"
-        />
-        <ContextMenu onClick={this.onClickContextMenu} ref="contextMenu" />
-        <ContextMenu onClick={this.onClickHeadMenu} ref="headContextMenu" />
-        <QRCodeDialog ref="qrcodeDialog" />
-        <div ref="saveSessions" className="modal fade w-choose-filte-type">
-          <div className="modal-dialog">
-            <div className="modal-content">
-              <div className="modal-body">
-                <label className="w-choose-filte-type-label w-save-sessions-label">
-                  Save as:
-                  <input
-                    ref="sessionsName"
-                    onChange={this.filterSessionsName}
-                    onKeyDown={this.saveSessions}
-                    placeholder="Enter filename (optional)"
-                    className="form-control"
-                    maxLength={MAX_LEN}
-                    value={state.sessionsName || ''}
-                  />
-                </label>
-              </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-default"
-                  data-dismiss="modal"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onKeyDown={this.saveSessions}
-                  tabIndex="0"
-                  onMouseDown={this.preventBlur}
-                  className="btn btn-primary"
-                  onClick={this.saveSessions}
-                >
-                  Save
-                </button>
-                </div>
+        <div
+          ref={containerDomRef}
+          tabIndex="0"
+          onContextMenu={onContextMenu}
+          onKeyDown={onReplay}
+          style={{
+            background:
+              dataCenter.hashFilterObj || filterText || state.filterType
+                ? 'var(--b-filtered)'
+                : undefined
+          }}
+          className={
+            'w-req-data-list fill' + (isTreeView ? ' w-tree-view-list' : '')
+          }
+          onDragStart={onDragStart}
+        >
+          <RV.AutoSizer>
+            {function (size) {
+              return (
+                <RV.List
+                  ref={listRef}
+                  rowHeight={isTreeView ? TREE_ROW_HEIGHT : 28}
+                  width={size.width}
+                  height={size.height}
+                  rowCount={len}
+                  rowRenderer={function (options) {
+                    var index = options.index;
+                    var item = list[index];
+                    if (composerReqId && item.id === composerReqId.reqId) {
+                      hasChanged = true;
+                      showViewInspectorsBtn(true);
+                    }
+                    if (isTreeView) {
+                      if (startIndexRef.current == null) {
+                        startIndexRef.current = index;
+                      }
+                      endIndexRef.current = index;
+                      return renderTreeNode(item, options);
+                    }
+                    var order = hasKeyword ? index + 1 : item.order;
+                    !hasChanged && index === len - 1 && showViewInspectorsBtn(false);
+                    return (
+                      <Row
+                        style={options.style}
+                        key={options.key}
+                        order={order}
+                        columnList={columnList}
+                        draggable={draggable}
+                        notQuery={notQuery}
+                        item={item}
+                      />
+                    );
+                  }}
+                />
+              );
+            }}
+          </RV.AutoSizer>
+        </div>
+      </div>
+      <BackToBottomBtn ref={backBtnRef} hide={isTreeView} onClick={autoRefresh} />
+      <FilterInput
+        ref={filterInputRef}
+        onKeyDown={onFilterKeyDown}
+        onChange={onFilterChange}
+        wStyle={colStyle}
+        addonHints={HINTS}
+        onFilterTypeChange={onFilterTypeChange}
+        hintKey="networkHintList"
+      />
+      <ContextMenu onClick={onClickContextMenu} ref={contextMenuRef} />
+      <ContextMenu onClick={onClickHeadMenu} ref={headContextMenuRef} />
+      <QRCodeDialog ref={qrcodeDialogRef} />
+      <div ref={saveSessionsModalRef} className="modal fade w-choose-filte-type">
+        <div className="modal-dialog">
+          <div className="modal-content">
+            <div className="modal-body">
+              <label className="w-choose-filte-type-label w-save-sessions-label">
+                Save as:
+                <input
+                  ref={sessionsNameInputRef}
+                  onChange={filterSessionsName}
+                  onKeyDown={saveSessions}
+                  placeholder="Enter filename (optional)"
+                  className="form-control"
+                  maxLength={MAX_LEN}
+                  value={state.sessionsName || ''}
+                />
+              </label>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                data-bs-dismiss="modal"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onKeyDown={saveSessions}
+                tabIndex="0"
+                onMouseDown={preventBlur}
+                className="btn btn-primary"
+                onClick={saveSessions}
+              >
+                Save
+              </button>
             </div>
           </div>
         </div>
       </div>
-    );
-  }
-});
+    </div>
+  );
+}
 
 module.exports = ReqData;

@@ -1,5 +1,4 @@
 var React = require('react');
-var ReactDOM = require('react-dom');
 var $ = require('jquery');
 var Divider = require('./divider');
 var ContextMenu = require('./context-menu');
@@ -53,27 +52,34 @@ function getRaw(item, disabled) {
   return curRaw;
 }
 
-var HistoryData = React.createClass({
-  getInitialState: function() {
-    return {};
-  },
-  shouldComponentUpdate: function (nextProps) {
-    return this.props.show || nextProps.show !== this.props.show;
-  },
-  getItem: function () {
-    var list = this.props.data;
+var HistoryData = React.memo(function HistoryData(props) {
+  var _React$useState = React.useState({}),
+      setState = _React$useState[1];
+
+  var listRef = React.useRef(null);
+  var contextMenuRef = React.useRef(null);
+  var focusItemRef = React.useRef(null);
+  var propsRef = React.useRef(props);
+  propsRef.current = props;
+
+  function getItem() {
+    var list = propsRef.current.data;
     for (var i = 0, len = list.length; i < len; i++) {
       var item = list[i];
       if (item.selected) {
         return item;
       }
     }
-  },
-  scrollToTop: function() {
-    ReactDOM.findDOMNode(this.refs.list).scrollTop = 0;
-  },
-  copyAsCURL: function(_, item) {
-    item = item || this.getItem();
+  }
+
+  function scrollToTop() {
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }
+
+  function copyAsCURL(_, item) {
+    item = item || getItem();
     if (!item) {
       return;
     }
@@ -94,26 +100,31 @@ var HistoryData = React.createClass({
       }
     });
     util.copyText(text, true);
-  },
-  onEdit: function () {
-    this.props.onEdit(this.getItem());
-  },
-  onReplay: function () {
-    this.props.onReplay(this.getItem());
-    this.scrollToTop();
-  },
-  onReplayTimes: function() {
-    this.props.onReplay(this.getItem(), true);
-    this.scrollToTop();
-  },
-  handleClick: function(item) {
-    this.props.data.forEach(function(item) {
+  }
+
+  function onEdit() {
+    propsRef.current.onEdit(getItem());
+  }
+
+  function onReplay() {
+    propsRef.current.onReplay(getItem());
+    scrollToTop();
+  }
+
+  function onReplayTimes() {
+    propsRef.current.onReplay(getItem(), true);
+    scrollToTop();
+  }
+
+  function handleClick(item) {
+    propsRef.current.data.forEach(function(item) {
       item.selected = false;
     });
     item.selected = true;
-    this.setState({});
-  },
-  exportItem: function(item) {
+    setState({});
+  }
+
+  function exportItem(item) {
     var headers = item.headers;
     var rules = [];
     if (typeof headers === 'string' && RULES_KEY.test(headers)) {
@@ -138,9 +149,10 @@ var HistoryData = React.createClass({
       base64: item.base64,
       isHexText: item.isHexText
     }]);
-  },
-  export: function() {
-    var groupList = this.props.data && this.props.data._groupList;
+  }
+
+  function doExport() {
+    var groupList = propsRef.current.data && propsRef.current.data._groupList;
     if (!groupList) {
       return;
     }
@@ -148,11 +160,12 @@ var HistoryData = React.createClass({
     for (var i = 0; i < len; i++) {
       var item = groupList[i];
       if (item && item.selected) {
-        this.exportItem(item);
+        exportItem(item);
       }
     }
-  },
-  onContextMenu: function(e) {
+  }
+
+  function onContextMenu(e) {
     var isTitle;
     var elem = $(e.target).closest('div.w-history-item');
     if (!elem.length) {
@@ -163,14 +176,14 @@ var HistoryData = React.createClass({
     if (!elem.length) {
       return;
     }
-    var groupList = this.props.data && this.props.data._groupList;
+    var groupList = propsRef.current.data && propsRef.current.data._groupList;
     var item = groupList && groupList[elem.attr('data-index')];
     if (!item) {
       return;
     }
     var noService = !dataCenter.whistleId;
     var disabled = noData(item);
-    this._focusItem = item;
+    focusItemRef.current = item;
     contextMenuList[0].name = isTitle ? 'Copy' : 'Copy URL';
     contextMenuList[0].copyText = elem.attr('title');
 
@@ -185,42 +198,41 @@ var HistoryData = React.createClass({
     var data = util.getMenuPosition(e, 130, 185 - (isTitle ? 150 : 0) + (noService ? 0 : 30));
     data.className = 'w-keep-history-data';
     data.list = contextMenuList;
-    this.refs.contextMenu.show(data);
-  },
-  onClickContextMenu: function (action) {
+    contextMenuRef.current && contextMenuRef.current.show(data);
+  }
+
+  function onClickContextMenu(action) {
     switch (action) {
     case 'Copy As cURL':
-      return this.copyAsCURL(null, this._focusItem);
+      return copyAsCURL(null, focusItemRef.current);
     case 'Export':
-      return this.exportItem(this._focusItem);
+      return exportItem(focusItemRef.current);
     case 'Replay':
-      this.props.onReplay(this._focusItem);
-      return this.scrollToTop();
+      propsRef.current.onReplay(focusItemRef.current);
+      return scrollToTop();
     case 'Replay Times':
-      this.props.onReplay(this._focusItem, true);
-      return this.scrollToTop();
+      propsRef.current.onReplay(focusItemRef.current, true);
+      return scrollToTop();
     case 'Edit':
-      return this.props.onEdit(this._focusItem);
+      return propsRef.current.onEdit(focusItemRef.current);
     case 'createApiTest':
       return util.showService('createApiTest');
     case 'copyAsScript':
       return util.showService('copyAsScript');
     }
-  },
-  render: function () {
-    var self = this;
-    var props = self.props;
-    var show = props.show;
-    var data = props.data || [];
-    var groupList = data._groupList || [];
-    var selectedItem;
-    var disabled;
-    return (
-      <div ref="historyDialog" className={'w-layer box w-com-history-data' + (show ? ' w-show' : '')}>
-        {data.length ? null : <CloseBtn onClick={props.onClose} />}
-        {data.length ?
+  }
+
+  var show = props.show;
+  var data = props.data || [];
+  var groupList = data._groupList || [];
+  var selectedItem;
+  var disabled;
+  return (
+    <div className={'w-layer box w-com-history-data' + (show ? ' w-show' : '')}>
+      {data.length ? null : <CloseBtn onClick={props.onClose} />}
+      {data.length ?
         <Divider leftWidth="170">
-          <div ref="list" className="w-com-history-list" onContextMenu={self.onContextMenu}>
+          <div ref={listRef} className="w-com-history-list" onContextMenu={onContextMenu}>
             {groupList.map(function(item, i) {
               if (item.title) {
                 return <div className="w-history-title" title={item.title} data-index={i}>{item.title}</div>;
@@ -231,7 +243,7 @@ var HistoryData = React.createClass({
               }
               return (
                 <div className={'w-history-item' + (item.selected ? ' w-selected' : '')}
-                  title={item.url} onClick={function () { self.handleClick(item); }} data-index={i}>
+                  title={item.url} onClick={function () { handleClick(item); }} data-index={i}>
                   <div>{item.url}</div>
                   <p>
                     <i className={'w-req-method-tag w-req-method-tag-' + item.method}>{item.method}</i>
@@ -244,59 +256,60 @@ var HistoryData = React.createClass({
           </div>
           <div className="fill v-box w-com-history-ctn">
             {selectedItem ? <div className="w-com-history-footer">
-                <button
-                  type="button"
-                  className="btn btn-default"
-                  disabled={disabled}
-                  onClick={this.copyAsCURL}
-                >
-                  As cURL
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-default"
-                  disabled={disabled}
-                  onClick={this.onReplay}
-                >
-                  Replay
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-default"
-                  disabled={disabled}
-                  onClick={this.onReplayTimes}
-                >
-                  Replay Times
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-info"
-                  disabled={disabled}
-                  onClick={this.export}
-                >
-                  Export
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={disabled}
-                  onClick={this.onEdit}
-                >
-                  <Icon name="send" />
-                  Edit
-                </button>
-                <CloseBtn onClick={props.onClose} />
-              </div> : null}
-              {selectedItem ? <pre className={disabled ? 'w-show-loading fill' : 'fill'}>
-                {getRaw(selectedItem, disabled)}
-                <div className="w-load-tips">Loading...</div>
-              </pre> : null}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={disabled}
+                onClick={copyAsCURL}
+              >
+                As cURL
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={disabled}
+                onClick={onReplay}
+              >
+                Replay
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={disabled}
+                onClick={onReplayTimes}
+              >
+                Replay Times
+              </button>
+              <button
+                type="button"
+                className="btn btn-info"
+                disabled={disabled}
+                onClick={doExport}
+              >
+                Export
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={disabled}
+                onClick={onEdit}
+              >
+                <Icon name="send" />
+                Edit
+              </button>
+              <CloseBtn onClick={props.onClose} />
+            </div> : null}
+            {selectedItem ? <pre className={disabled ? 'w-show-loading fill' : 'fill'}>
+              {getRaw(selectedItem, disabled)}
+              <div className="w-load-tips">Loading...</div>
+            </pre> : null}
           </div>
         </Divider> : <div className="w-empty-data">Empty</div>}
-        <ContextMenu onClick={this.onClickContextMenu} ref="contextMenu" />
-      </div>
-    );
-  }
+      <ContextMenu onClick={onClickContextMenu} ref={contextMenuRef} />
+    </div>
+  );
+}, function(prevProps, nextProps) {
+  return !prevProps.show && prevProps.show === nextProps.show;
 });
 
 module.exports = HistoryData;

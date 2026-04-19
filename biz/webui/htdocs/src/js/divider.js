@@ -1,6 +1,7 @@
 require('../css/divider.css');
 var $ = require('jquery');
 var React = require('react');
+var { useState, useEffect, useRef } = require('react');
 var ReactDOM = require('react-dom');
 
 var util = require('./util');
@@ -21,103 +22,114 @@ util.addDragEvent('.w-divider', function (target, x, y) {
   );
 });
 
-var Divider = React.createClass({
-  componentDidMount: function () {
-    this.reset();
-  },
-  componentDidUpdate: function () {
-    this._needReset && this.reset();
-  },
-  triggerDOMReady: function () {
-    if (this.__inited) {
+var Divider = (props) => {
+  var [leftWidthState, setLeftWidthState] = useState(0);
+  var dividerRef = useRef(null);
+  var [inited, setInited] = useState(false);
+  var [needReset, setNeedReset] = useState(false);
+
+  var triggerDOMReady = () => {
+    if (inited) {
       return;
     }
-    this.__inited = true;
-    this.props.onDOMReady && this.props.onDOMReady();
-  },
-  reset: function () {
-    var self = this;
-    var divider = ReactDOM.findDOMNode(self.refs.divider);
-    if (!divider.offsetHeight) {
-      self._needReset = true;
+    setInited(true);
+    props.onDOMReady && props.onDOMReady();
+  };
+
+  var reset = () => {
+    var divider = dividerRef.current;
+    if (!divider || !divider.offsetHeight) {
+      setNeedReset(true);
       return;
     }
-    self._needReset = false;
-    var vertical = util.getBool(self.props.vertical);
+    setNeedReset(false);
+    var vertical = util.getBool(props.vertical);
     var prop = vertical ? 'height' : 'width';
     var con = $(divider);
     var leftElem = con.children('.w-divider-left');
     var rightElem = con.children('.w-divider-right');
     leftElem.add(rightElem).css({ height: 'auto', width: 'auto' });
-    if (self._leftWidth > 0) {
-      leftElem[prop](self._leftWidth);
-      self.triggerDOMReady();
+
+    if (leftWidthState > 0) {
+      leftElem[prop](leftWidthState);
+      triggerDOMReady();
       return;
     }
 
-    var rightWidth = parseInt(self.props.rightWidth, 10);
+    var rightWidth = parseInt(props.rightWidth, 10);
     if (!(rightWidth > 0)) {
       setTimeout(function () {
-        var ratio = self.props.splitRatio;
+        var ratio = props.splitRatio;
         rightWidth =
           (vertical ? divider.offsetHeight : divider.offsetWidth) * (ratio > 0 ? ratio : 1 / 2);
         rightElem[prop](Math.max(rightWidth, 5));
-        self.triggerDOMReady();
+        triggerDOMReady();
       }, 10);
       return;
     }
 
     rightElem[prop](Math.max(rightWidth, 5));
-    self.triggerDOMReady();
-  },
-  render: function () {
-    var vertical = util.getBool(this.props.vertical);
-    var divider = <div className="w-divider" onDoubleClick={this.reset} />;
-    var hideLeft = this.props.hideLeft;
-    var hideRight = this.props.hideRight;
-    var leftWidth = parseInt(this.props.leftWidth, 10);
-    if (leftWidth > 0) {
-      this._leftWidth = leftWidth;
-    } else {
-      leftWidth = 0;
-    }
-    var noLeft = leftWidth || hideLeft;
+    triggerDOMReady();
+  };
 
-    return (
+  useEffect(() => {
+    reset();
+  }, []);
+
+  useEffect(() => {
+    if (needReset) {
+      reset();
+    }
+  }, [needReset]);
+
+  useEffect(() => {
+    var leftWidth = parseInt(props.leftWidth, 10);
+    if (leftWidth > 0) {
+      setLeftWidthState(leftWidth);
+    }
+  }, [props.leftWidth]);
+
+  var vertical = util.getBool(props.vertical);
+  var divider = <div className="w-divider" onDoubleClick={reset} />;
+  var hideLeft = props.hideLeft;
+  var hideRight = props.hideRight;
+  var leftWidth = parseInt(props.leftWidth, 10);
+  var noLeft = (leftWidthState > 0 || leftWidth > 0) || hideLeft;
+
+  return (
+    <div
+      ref={dividerRef}
+      className={
+        (vertical ? 'v-box' : 'box') +
+        ' fill w-divider-con ' +
+        (props.className || '') +
+        (util.getBool(props.hide) ? ' hide' : '')
+      }
+    >
       <div
-        ref="divider"
+        style={hideLeft ? HIDE : undefined}
         className={
-          (vertical ? 'v-box' : 'box') +
-          ' fill w-divider-con ' +
-          (this.props.className || '') +
-          (util.getBool(this.props.hide) ? ' hide' : '')
+          (leftWidthState || leftWidth ? '' : 'fill ') +
+          'w-divider-left v-box ' +
+          (props.leftClassName || '')
         }
       >
-        <div
-          style={hideLeft ? HIDE : undefined}
-          className={
-            (leftWidth ? '' : 'fill ') +
-            'w-divider-left v-box ' +
-            (this.props.leftClassName || '')
-          }
-        >
-          {leftWidth && !hideRight ? divider : null}
-          {this.props.children[0]}
-        </div>
-        <div
-          style={hideRight ? HIDE : undefined}
-          className={
-            (noLeft ? 'fill ' : '') +
-            'w-divider-right v-box ' +
-            (this.props.rightClassName || '')
-          }
-        >
-          {noLeft ? null : divider}
-          {this.props.children[1]}
-        </div>
+        {leftWidthState || leftWidth ? null : divider}
+        {props.children[0]}
       </div>
-    );
-  }
-});
+      <div
+        style={hideRight ? HIDE : undefined}
+        className={
+          (noLeft ? 'fill ' : '') +
+          'w-divider-right v-box ' +
+          (props.rightClassName || '')
+        }
+      >
+        {noLeft ? null : divider}
+        {props.children[1]}
+      </div>
+    </div>
+  );
+};
 
 module.exports = Divider;

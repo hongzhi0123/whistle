@@ -1,6 +1,5 @@
 require('../css/import-dialog.css');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var Dialog = require('./dialog');
 var dataCenter = require('./data-center');
 var util = require('./util');
@@ -10,8 +9,6 @@ var EditorDialog = require('./editor-dialog');
 var parseCurl = require('./parse-curl');
 var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
-
-var findDOMNode = ReactDOM.findDOMNode;
 
 function getAccept(name) {
   if (name === 'network') {
@@ -35,38 +32,55 @@ function parseJson(text) {
   } catch(e) {}
 }
 
-var ImportDialog = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  show: function (name) {
-    var self = this;
-    self.refs.importDialog.show();
+var ImportDialog = React.forwardRef(function ImportDialog(_, ref) {
+  var importDialogRef = React.useRef(null);
+  var inputRef = React.useRef(null);
+  var importFileRef = React.useRef(null);
+  var editorDialogRef = React.useRef(null);
+
+  var _React$useState = React.useState({}),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  var stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  var hide = React.useCallback(function () {
+    importDialogRef.current.hide();
+  }, []);
+
+  var handleFile = React.useCallback(function (file) {
+    if (file) {
+      hide();
+      events.trigger(stateRef.current.name + 'ImportFile', [file]);
+    }
+  }, []);
+
+  var show = React.useCallback(function (name) {
+    importDialogRef.current.show();
     setTimeout(function () {
-      var input = findDOMNode(self.refs.input);
+      var input = inputRef.current;
       input.focus();
       input.select();
     }, 500);
     name = name || 'network';
-    self.setState({
+    setState({
       name: name,
       accept: getAccept(name),
       importCURL: name === 'composer',
       title: util.getDialogTitle(name)
     });
-  },
-  hide: function () {
-    this.refs.importDialog.hide();
-  },
-  showService: function () {
-    util.showService(this.state.name + '/history');
-  },
-  importRemoteUrl: function (e) {
+  }, []);
+
+  var showService = React.useCallback(function () {
+    util.showService(stateRef.current.name + '/history');
+  }, []);
+
+  var importRemoteUrl = React.useCallback(function (e) {
     if (e && e.type !== 'click' && e.keyCode !== 13) {
       return;
     }
-    var self = this;
-    var input = findDOMNode(self.refs.input);
+    var input = inputRef.current;
     var url = input.value.trim();
     if (!url) {
       message.error('The url or file path is required');
@@ -76,35 +90,23 @@ var ImportDialog = React.createClass({
     }
     dataCenter.getRemoteData(url, function (_, data) {
       if (data) {
-        self.hide();
-        events.trigger(self.state.name + 'ImportData', [data]);
+        hide();
+        events.trigger(stateRef.current.name + 'ImportData', [data]);
       }
     });
-  },
-  handleFile: function(file) {
-    if (file) {
-      this.hide();
-      events.trigger(this.state.name + 'ImportFile', [file]);
-    }
-  },
-  componentDidMount: function () {
-    var self = this;
-    events.on('importFile', function (_, file) {
-      self.handleFile(file);
-    });
-  },
-  shouldComponentUpdate: function () {
-    return this.refs.importDialog.isVisible();
-  },
-  uploadFile: function() {
-    var fileInput = findDOMNode(this.refs.importFile);
-    this.handleFile(fileInput.files[0]);
-    findDOMNode(this.refs.importFile).value = '';
-  },
-  selectFile: function() {
-    findDOMNode(this.refs.importFile).click();
-  },
-  importCURL: function(text) {
+  }, []);
+
+  var uploadFile = React.useCallback(function () {
+    var fileInput = importFileRef.current;
+    handleFile(fileInput.files[0]);
+    importFileRef.current.value = '';
+  }, []);
+
+  var selectFile = React.useCallback(function () {
+    importFileRef.current.click();
+  }, []);
+
+  var importCURL = React.useCallback(function (text) {
     text = text.trim();
     if (!text) {
       message.error('The text is required');
@@ -123,91 +125,104 @@ var ImportDialog = React.createClass({
       message.error(e.message);
       return false;
     }
+  }, []);
 
-  },
-  showImportCURL: function() {
-    this.refs.editorDialog.show();
-  },
-  render: function () {
-    var state = this.state;
+  var showImportCURL = React.useCallback(function () {
+    editorDialogRef.current.show();
+  }, []);
 
-    return (
-      <Dialog ref="importDialog" wstyle="w-ie-dialog w-import-dialog">
-        <div className="modal-header">
-          <h4>{state.title}</h4>
-          <CloseBtn />
-        </div>
-        <div className="modal-body">
-          <input
-            ref="input"
-            maxLength="2048"
-            onKeyDown={this.importRemoteUrl}
-            placeholder="Enter url or file path"
-          />
-        </div>
-        <div className="modal-footer">
-          <button
+  React.useEffect(function () {
+    var onImportFile = function (_, file) {
+      handleFile(file);
+    };
+    events.on('importFile', onImportFile);
+    return function () {
+      events.off('importFile', onImportFile);
+    };
+  }, []);
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: show,
+      hide: hide
+    };
+  }, []);
+
+  return (
+    <Dialog ref={importDialogRef} wstyle="w-ie-dialog w-import-dialog">
+      <div className="modal-header">
+        <h4>{state.title}</h4>
+        <CloseBtn />
+      </div>
+      <div className="modal-body">
+        <input
+          ref={inputRef}
+          maxLength="2048"
+          onKeyDown={importRemoteUrl}
+          placeholder="Enter url or file path"
+        />
+      </div>
+      <div className="modal-footer">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        {
+          state.importCURL ? <button
             type="button"
-            className="btn btn-default"
-            data-dismiss="modal"
-          >
-            Cancel
-          </button>
-          {
-            state.importCURL ? <button
-            type="button"
-            className="btn btn-default"
-            data-dismiss="modal"
-            onClick={this.showImportCURL}
+            className="btn btn-secondary"
+            data-bs-dismiss="modal"
+            onClick={showImportCURL}
           >
             <Icon name="file" />
-            Import cURL
+          Import cURL
           </button> : null
-          }
-          {dataCenter.whistleId ? <button
-            type="button"
-            className="btn btn-warning"
-            data-dismiss="modal"
-            onClick={this.showService}
-          >
-            <Icon name="cloud" />
-            Import From Service
-          </button> : null}
-          <button
-            type="button"
-            className="btn btn-info"
-            onClick={this.selectFile}
-          >
-            <Icon name="folder-open" />
-            Upload
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary w-fmt-btn"
-            onMouseDown={util.preventBlur}
-            onClick={this.importRemoteUrl}
-          >
-            Import
-          </button>
-        </div>
-        <form
-          ref="importFileForm"
-          encType="multipart/form-data"
-          style={{ display: 'none' }}
+        }
+        {dataCenter.whistleId ? <button
+          type="button"
+          className="btn btn-warning"
+          data-bs-dismiss="modal"
+          onClick={showService}
         >
-          <input
-            ref="importFile"
-            onChange={this.uploadFile}
-            name="fileInput"
-            type="file"
-            accept={state.accept}
-          />
-        </form>
-        <EditorDialog ref="editorDialog" title="Import cURL" hideFormat="1" placeholder="Enter cURL text"
-          textEditor onConfirm={this.importCURL} />
-      </Dialog>
-    );
-  }
+          <Icon name="cloud" />
+          Import From Service
+        </button> : null}
+        <button
+          type="button"
+          className="btn btn-info"
+          onClick={selectFile}
+        >
+          <Icon name="folder-open" />
+          Upload
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary w-fmt-btn"
+          onMouseDown={util.preventBlur}
+          onClick={importRemoteUrl}
+        >
+          Import
+        </button>
+      </div>
+      <form
+        encType="multipart/form-data"
+        style={{ display: 'none' }}
+      >
+        <input
+          ref={importFileRef}
+          onChange={uploadFile}
+          name="fileInput"
+          type="file"
+          accept={state.accept}
+        />
+      </form>
+      <EditorDialog ref={editorDialogRef} title="Import cURL" hideFormat="1" placeholder="Enter cURL text"
+        textEditor onConfirm={importCURL} />
+    </Dialog>
+  );
 });
 
 module.exports = ImportDialog;

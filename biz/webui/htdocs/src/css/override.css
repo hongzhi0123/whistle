@@ -95,7 +95,7 @@ a:focus, a:hover {
   opacity: 1;
 }
 
-.btn-default {
+.btn-secondary {
   color: var(--c-heavy);
   background-color: var(--b-default);
   border-color: var(--c-border);
@@ -107,27 +107,27 @@ a:focus, a:hover {
   box-shadow: 0 6px 9pt var(--s-rgba15);
 }
 
-.btn-default.active, .btn-default:hover, .btn-default:focus, .btn-default:active,
-.w-tabs-sm .btn-default.active:focus, .w-tabs-sm .btn-default.active:hover,
-.w-tabs-sm .btn-default:active:focus, .w-tabs-sm .btn-default:active:hover {
+.btn-secondary.active, .btn-secondary:hover, .btn-secondary:focus, .btn-secondary:active,
+.w-tabs-sm .btn-secondary.active:focus, .w-tabs-sm .btn-secondary.active:hover,
+.w-tabs-sm .btn-secondary:active:focus, .w-tabs-sm .btn-secondary:active:hover {
   color: var(--c-heavy);
   background-color: var(--b-btn-hover);
   border-color: var(--c-border);
 }
 
-.btn-default.active:focus, .btn-default.active:hover,
-.btn-default:active:focus, .btn-default:active:hover,
-.open>.dropdown-toggle.btn-default,
-.open>.dropdown-toggle.btn-default:focus,
-.open>.dropdown-toggle.btn-default:hover {
+.btn-secondary.active:focus, .btn-secondary.active:hover,
+.btn-secondary:active:focus, .btn-secondary:active:hover,
+.open>.dropdown-toggle.btn-secondary,
+.open>.dropdown-toggle.btn-secondary:focus,
+.open>.dropdown-toggle.btn-secondary:hover {
   color: var(--c-heavy);
   background-color: var(--b-btn-active);
   border-color: var(--c-border);
 }
 
-.btn-default[disabled], .btn-default[disabled].active, .btn-default[disabled].focus,
-.btn-default[disabled]:active, .btn-default[disabled]:focus,
-.btn-default[disabled]:hover {
+.btn-secondary[disabled], .btn-secondary[disabled].active, .btn-secondary[disabled].focus,
+.btn-secondary[disabled]:active, .btn-secondary[disabled]:focus,
+.btn-secondary[disabled]:hover {
   background-color: var(--b-default);
   border-color: var(--c-border);
 }

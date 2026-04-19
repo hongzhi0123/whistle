@@ -6,8 +6,39 @@
   padding: 5px;
   overflow: auto;
 }
-.w-json-viewer-tree > ul {
-  background: none !important;
+.w-json-viewer-tree > .react-json-view-lite {
   font-size: 12px;
-  margin: 0 !important;
+}
+.w-json-tree {
+  line-height: 1.4;
+}
+.w-json-tree .json-key {
+  color: var(--c-jd, #6e40c9);
+}
+.w-json-tree .json-value {
+  color: var(--c-jb, #5f8e3e);
+}
+.w-json-tree .json-string {
+  color: var(--c-jb, #5f8e3e);
+}
+.w-json-tree .json-number {
+  color: var(--c-j9, #b58900);
+}
+.w-json-tree .json-boolean {
+  color: var(--c-j9, #b58900);
+}
+.w-json-tree .json-null {
+  color: var(--c-j8, #cb4b16);
+}
+.w-json-tree .json-undefined {
+  color: var(--c-j8, #cb4b16);
+}
+.w-json-tree .json-object {
+  color: var(--c-j7, #839496);
+}
+.w-json-tree .json-array {
+  color: var(--c-j7, #839496);
+}
+.w-json-tree .json-toggle {
+  color: var(--c-jd, #6e40c9);
 }

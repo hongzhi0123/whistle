@@ -13,28 +13,17 @@ function onWhistleInspectorCustomTabReady(init, win) {
   }
 }
 
-var TabFrame = React.createClass({
-  getInitialState: function () {
-    var url = this.props.src;
-    url += url.indexOf('?') === -1 ? '?' : '&';
-    return {
-      url:
-        url + '???_WHISTLE_PLUGIN_INSPECTOR_TAB_' + dataCenter.getPort() + '???'
-    };
-  },
-  componentDidMount: function () {
-    events.on('selectedSessionChange', this.handlePush);
-  },
-  componentWillUnmount: function () {
-    events.off('selectedSessionChange', this.handlePush);
-  },
-  shouldComponentUpdate: util.shouldComponentUpdate,
-  compose: function (item) {
-    this.handlePush(null, null, item);
-  },
-  handlePush: function (_, item, comItem) {
+var TabFrame = React.memo(function TabFrame(props) {
+  var iframeRef = React.useRef(null);
+  var composeItemRef = React.useRef(null);
+
+  var url = props.src;
+  url += url.indexOf('?') === -1 ? '?' : '&';
+  var iframeUrl = url + '???_WHISTLE_PLUGIN_INSPECTOR_TAB_' + dataCenter.getPort() + '???';
+
+  function handlePush(_, item, comItem) {
     try {
-      var win = this.refs.iframe.getWindow();
+      var win = iframeRef.current && iframeRef.current.getWindow();
       if (
         win &&
         typeof win.__pushWhistle5b6af7b9884e1165SessionActive__ === 'function'
@@ -42,7 +31,7 @@ var TabFrame = React.createClass({
         if (comItem) {
           win.__pushWhistle5b6af7b9884e1165SessionActive__(null, null, comItem);
           comItem = null;
-        } else if (this.props.hide) {
+        } else if (props.hide) {
           win.__pushWhistle5b6af7b9884e1165SessionActive__(null, true);
         } else {
           win.__pushWhistle5b6af7b9884e1165SessionActive__(
@@ -51,30 +40,41 @@ var TabFrame = React.createClass({
         }
       }
     } catch (e) {}
-    this.composeItem = comItem;
-  },
-  componentDidUpdate: function () {
-    this.handlePush();
-  },
-  onLoad: function () {
-    if (this.composeItem) {
-      this.handlePush(null, null, this.composeItem);
-      this.composeItem = null;
-    }
-  },
-  render: function () {
-    var display = this.props.hide ? 'none' : undefined;
-    // 防止被改
-    window.onWhistleInspectorCustomTabReady = onWhistleInspectorCustomTabReady;
-    return (
-      <IFrame
-        onLoad={this.onLoad}
-        ref="iframe"
-        src={this.state.url}
-        style={{ display: display }}
-      />
-    );
+    composeItemRef.current = comItem;
   }
+
+  React.useEffect(function() {
+    events.on('selectedSessionChange', handlePush);
+    return function() {
+      events.off('selectedSessionChange', handlePush);
+    };
+  }, []);
+
+  React.useEffect(function() {
+    handlePush();
+  });
+
+  function onLoad() {
+    if (composeItemRef.current) {
+      handlePush(null, null, composeItemRef.current);
+      composeItemRef.current = null;
+    }
+  }
+
+  function compose(item) {
+    handlePush(null, null, item);
+  }
+
+  window.onWhistleInspectorCustomTabReady = onWhistleInspectorCustomTabReady;
+  var display = props.hide ? 'none' : undefined;
+  return (
+    <IFrame
+      onLoad={onLoad}
+      ref={iframeRef}
+      src={iframeUrl}
+      style={{ display: display }}
+    />
+  );
 });
 
 module.exports = TabFrame;

@@ -1,5 +1,6 @@
 require('../css/about.css');
 var React = require('react');
+var { useState, useEffect, useRef } = require('react');
 var Dialog = require('./dialog');
 var dataCenter = require('./data-center');
 var storage = require('./storage');
@@ -11,57 +12,44 @@ var CloseBtn = require('./close-btn');
 var isElectron = util.isElectron;
 var clientName = isElectron ? 'electron' : 'nodejs';
 
-var About = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  hasNewVersion: function (data) {
-    var clientVersion = this.props.clientVersion;
-    var state = this.state;
+var About = (props) => {
+  var [state, setState] = useState({});
+  var [_hasUpdate, set_HasUpdate] = useState(false);
+  var aboutDialogRef = useRef(null);
+  
+  var hasNewVersion = (data) => {
+    var clientVersion = props.clientVersion;
     var flag = util.compareVersion(data.latestVersion, data.version);
-    state._hasNewWhistle = flag;
-    state._hasNewClient = 0;
+    var newState = { ...state, _hasNewWhistle: flag };
+    newState._hasNewClient = 0;
     flag = flag && util.compareVersion(data.latestVersion, storage.get('latestVersion'));
     if (!flag && clientVersion && data.latestClientVersion) {
-      state._hasNewClient = util.compareVersion(data.latestClientVersion, clientVersion);
-      return state._hasNewClient &&
+      newState._hasNewClient = util.compareVersion(data.latestClientVersion, clientVersion);
+      return newState._hasNewClient &&
       util.compareVersion(data.latestClientVersion, storage.get('latestClientVersion'));
     }
     return flag;
-  },
-  componentDidMount: function () {
-    var self = this;
-    var updateVersion = function(data) {
-      self.setState({
-        version: data.version,
-        latestVersion: data.latestVersion,
-        latestClientVersion: data.latestClientVersion,
-        hasUpdate: self.checkUpdate(self.hasNewVersion(data))
-      });
-    };
-    dataCenter.getInitialData(updateVersion);
-    events.on('updateVersion', function(_, data) {
-      updateVersion(data);
-    });
-  },
-  checkUpdate: function (hasNew) {
-    if (this.props.onCheckUpdate) {
-      if ((!this._hasUpdate && !hasNew) || hasNew !== this._hasUpdate) {
-        this._hasUpdate = hasNew;
-        this.props.onCheckUpdate(hasNew);
+  };
+
+  var checkUpdate = (hasNew) => {
+    if (props.onCheckUpdate) {
+      if ((!_hasUpdate && !hasNew) || hasNew !== _hasUpdate) {
+        set_HasUpdate(hasNew);
+        props.onCheckUpdate(hasNew);
       }
     }
     return hasNew;
-  },
-  checkUpdateClient: function (e) {
-    if (this.state._hasNewClient && dataCenter.showLatestClientVersion()) {
+  };
+
+  var checkUpdateClient = (e) => {
+    if (state._hasNewClient && dataCenter.showLatestClientVersion()) {
       e.preventDefault();
     }
-  },
-  showAboutInfo: function () {
-    var self = this;
-    self.showDialog();
-    var onClick = self.props.onClick;
+  };
+
+  var showAboutInfo = () => {
+    showDialog();
+    var onClick = props.onClick;
     if (typeof onClick === 'function') {
       onClick();
     }
@@ -74,118 +62,147 @@ var About = React.createClass({
         if (data.latestClientVersion) {
           storage.set('latestClientVersion', data.latestClientVersion);
         }
-        self.setState({
+        var newState = {
           version: data.version,
           latestVersion: data.latestVersion,
           latestClientVersion: data.latestClientVersion,
-          hasUpdate: self.checkUpdate(self.hasNewVersion(data))
-        });
+          hasUpdate: checkUpdate(hasNewVersion(data))
+        };
+        setState(newState);
       }
     });
-  },
-  showDialog: function () {
-    this.refs.aboutDialog.show();
-  },
-  hideDialog: function () {
-    this.refs.aboutDialog.hide();
-  },
-  render: function () {
-    var self = this;
-    var state = self.state;
-    var version = state.version;
-    var latest = state.latestVersion;
-    var latestClient = state.latestClientVersion;
-    var clientVersion = self.props.clientVersion;
-    var hasNewWhistle = state._hasNewWhistle;
-    var hasNewClient = state._hasNewClient;
+  };
 
-    return (
-      <a
-        draggable="false"
-        onClick={self.showAboutInfo}
-        className="w-about-menu"
-      >
-        {state.hasUpdate ? <i className="w-new-version-icon" /> : null}
-        <Icon name="info-sign" />About
-        <Dialog ref="aboutDialog" wstyle="w-about-dialog">
-          <div className="modal-body w-about-has-plugins">
-            <CloseBtn />
-            <img alt="logo" src="img/whistle.png?v=2016" />
-            <span className="w-about-dialog-ctn">
-              <span className="w-about-dialog-title">
-                Whistle for Web Developers
-              </span>
-              {clientVersion ? 'Client Version: ' : null}
-              {clientVersion ? <a
-                className="w-about-version"
-                title="View CHANGELOG"
-                href="https://github.com/avwo/whistle-client/blob/main/CHANGELOG.md"
-                target="_blank"
-              >
-                {clientVersion}
-              </a> : null}
-              {hasNewClient ? <a
-                className="w-new-version"
-                title="Update Whistle Client"
-                onClick={self.checkUpdateClient}
-                href={util.UPDATE_URL}
-                target="_blank"
-              >
-                (NEW: {latestClient})
-              </a> : null}
-              {clientVersion ? <br /> : null}
-              {clientVersion ? 'Whistle Version: ' : 'Version: '}
-              <a
-                className="w-about-version"
-                title="View CHANGELOG"
-                onClick={util.openChangeLog}
-              >
-                {version}
-              </a>
-              {hasNewWhistle ? <a
-                className="w-new-version"
-                title={clientVersion ? 'Update Whistle Client' : 'Update Whistle'}
-                onClick={self.checkUpdateClient}
-                href={util.UPDATE_URL}
-                target="_blank"
-              >
-                (NEW: {latest})
-              </a> : null}
-              <br />
-              Visit{' '}
-              <a
-                className="w-about-url"
-                href={util.getDocUrl() + '?type=' + clientName + '&version=' + version}
-                target="_blank"
-              >
-                https://wproxy.org
-              </a>
+  var showDialog = () => {
+    if (aboutDialogRef.current && aboutDialogRef.current.show) {
+      aboutDialogRef.current.show();
+    }
+  };
+
+  var hideDialog = () => {
+    if (aboutDialogRef.current && aboutDialogRef.current.hide) {
+      aboutDialogRef.current.hide();
+    }
+  };
+
+  useEffect(() => {
+    var updateVersion = function(data) {
+      var newState = {
+        version: data.version,
+        latestVersion: data.latestVersion,
+        latestClientVersion: data.latestClientVersion,
+        hasUpdate: checkUpdate(hasNewVersion(data))
+      };
+      setState(newState);
+    };
+    
+    dataCenter.getInitialData(updateVersion);
+    
+    var eventHandler = function(_, data) {
+      updateVersion(data);
+    };
+    events.on('updateVersion', eventHandler);
+    
+    // Cleanup
+    return () => {
+      // Note: We can't remove the event listener directly as the events module doesn't expose removal
+    };
+  }, []);
+
+  var localState = state;
+  var version = localState.version;
+  var latest = localState.latestVersion;
+  var latestClient = localState.latestClientVersion;
+  var clientVersion = props.clientVersion;
+  var hasNewWhistle = localState._hasNewWhistle;
+  var hasNewClient = localState._hasNewClient;
+
+  return (
+    <a
+      draggable="false"
+      onClick={showAboutInfo}
+      className="w-about-menu"
+    >
+      {localState.hasUpdate ? <i className="w-new-version-icon" /> : null}
+      <Icon name="info-sign" />About
+      <Dialog ref={aboutDialogRef} wstyle="w-about-dialog">
+        <div className="modal-body w-about-has-plugins">
+          <CloseBtn />
+          <img alt="logo" src="img/whistle.png?v=2016" />
+          <span className="w-about-dialog-ctn">
+            <span className="w-about-dialog-title">
+              Whistle for Web Developers
             </span>
-          </div>
-          <div className="modal-footer">
-            {hasNewWhistle || hasNewClient ? (
-              <a
-                className="btn btn-primary"
-                title={clientVersion ? 'Update Whistle Client' : 'Update Whistle'}
-                onClick={self.checkUpdateClient}
-                href={util.UPDATE_URL}
-                target="_blank"
-              >
-                Update Now
-              </a>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-default"
-              data-dismiss="modal"
+            {clientVersion ? 'Client Version: ' : null}
+            {clientVersion ? <a
+              className="w-about-version"
+              title="View CHANGELOG"
+              href="https://github.com/avwo/whistle-client/blob/main/CHANGELOG.md"
+              target="_blank" rel="noreferrer"
             >
-              Close
-            </button>
-          </div>
-        </Dialog>
-      </a>
-    );
-  }
-});
+              {clientVersion}
+            </a> : null}
+            {hasNewClient ? <a
+              className="w-new-version"
+              title="Update Whistle Client"
+              onClick={checkUpdateClient}
+              href={util.UPDATE_URL}
+              target="_blank" rel="noreferrer"
+            >
+              (NEW: {latestClient})
+            </a> : null}
+            {clientVersion ? <br /> : null}
+            {clientVersion ? 'Whistle Version: ' : 'Version: '}
+            <a
+              className="w-about-version"
+              title="View CHANGELOG"
+              onClick={util.openChangeLog}
+            >
+              {version}
+            </a>
+            {hasNewWhistle ? <a
+              className="w-new-version"
+              title={clientVersion ? 'Update Whistle Client' : 'Update Whistle'}
+              onClick={checkUpdateClient}
+              href={util.UPDATE_URL}
+              target="_blank" rel="noreferrer"
+            >
+              (NEW: {latest})
+            </a> : null}
+            <br />
+            Visit{' '}
+            <a
+              className="w-about-url"
+              href={util.getDocUrl() + '?type=' + clientName + '&version=' + version}
+              target="_blank" rel="noreferrer"
+            >
+              https://wproxy.org
+            </a>
+          </span>
+        </div>
+        <div className="modal-footer">
+          {hasNewWhistle || hasNewClient ? (
+            <a
+              className="btn btn-primary"
+              title={clientVersion ? 'Update Whistle Client' : 'Update Whistle'}
+              onClick={checkUpdateClient}
+              href={util.UPDATE_URL}
+              target="_blank" rel="noreferrer"
+            >
+              Update Now
+            </a>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            data-bs-dismiss="modal"
+          >
+            Close
+          </button>
+        </div>
+      </Dialog>
+    </a>
+  );
+};
 
 module.exports = About;

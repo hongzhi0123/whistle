@@ -6,48 +6,84 @@ var util = require('./util');
 var EditorDialog = require('./editor-dialog');
 var Icon = require('./icon');
 
-var ContextMenu = React.createClass({
-  getInitialState: function () {
-    return {};
-  },
-  componentDidMount: function () {
-    var self = this;
-    self.container = document.createElement('div');
-    document.body.appendChild(self.container);
-    self.componentDidUpdate();
-    $(document)
-      .on('mousedown click', function (e) {
-        if ($(e.target).closest('.w-ctx-menu').length) {
-          if (e.target.nodeName !== 'INPUT') {
-            e.preventDefault();
-          }
-          return;
+var ContextMenu = React.forwardRef(function ContextMenu(props, ref) {
+  var _React$useState = React.useState({}),
+      state = _React$useState[0],
+      setState = _React$useState[1];
+
+  var stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  var containerRef = React.useRef(null);
+  var editorDialogRef = React.useRef(null);
+  var propsRef = React.useRef(props);
+  propsRef.current = props;
+
+  if (!containerRef.current) {
+    containerRef.current = document.createElement('div');
+  }
+
+  React.useEffect(function () {
+    var container = containerRef.current;
+    document.body.appendChild(container);
+
+    function onMousedownClick(e) {
+      if ($(e.target).closest('.w-ctx-menu').length) {
+        if (e.target.nodeName !== 'INPUT') {
+          e.preventDefault();
         }
-        self.hide();
-      })
-      .on('keydown', function (e) {
-        if (e.keyCode === 9) {
-          self.hide();
-        }
-      });
-    $(window).on('resize blur', function () {
-      self.hide();
-    });
-  },
-  componentDidUpdate: function () {
-    ReactDOM.unstable_renderSubtreeIntoContainer(
-      this,
-      this.getDialogElement(),
-      this.container
-    );
-  },
-  preventDefault: function (e) {
-    e.preventDefault();
-  },
-  isVisible: function () {
-    return this.state.visible;
-  },
-  onClick: function (e) {
+        return;
+      }
+      hide();
+    }
+    function onKeydown(e) {
+      if (e.keyCode === 9) {
+        hide();
+      }
+    }
+    function onResizeBlur() {
+      hide();
+    }
+
+    $(document).on('mousedown click', onMousedownClick).on('keydown', onKeydown);
+    $(window).on('resize blur', onResizeBlur);
+
+    return function () {
+      document.body.removeChild(container);
+      $(document).off('mousedown click', onMousedownClick).off('keydown', onKeydown);
+      $(window).off('resize blur', onResizeBlur);
+    };
+  }, []);
+
+  function hide() {
+    setState({ visible: false });
+  }
+
+  function show(data) {
+    data.visible = true;
+    setState(data);
+  }
+
+  function update() {
+    if (stateRef.current.visible) {
+      setState(function (prev) { return Object.assign({}, prev); });
+    }
+  }
+
+  function isVisible() {
+    return stateRef.current.visible;
+  }
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      show: show,
+      hide: hide,
+      update: update,
+      isVisible: isVisible
+    };
+  }, []);
+
+  function onClick(e) {
     var target = $(e.target).closest('li');
     e.preventDefault();
     if (
@@ -56,11 +92,11 @@ var ContextMenu = React.createClass({
     ) {
       return;
     }
-    var data = this.state;
-    !target.hasClass('w-ctx-item-multi') && !data.radio && this.hide();
+    var data = stateRef.current;
+    !target.hasClass('w-ctx-item-multi') && !data.radio && hide();
     var action = target.attr('data-menu-action');
-    if (this.props.onClick) {
-      this.props.onClick(
+    if (propsRef.current.onClick) {
+      propsRef.current.onClick(
         action,
         e,
         target.attr('data-parent-action'),
@@ -68,7 +104,7 @@ var ContextMenu = React.createClass({
       );
     }
     if ((e.shiftKey || e.ctrlKey || e.metaKey) && target.attr('data-shift-to-edit')) {
-      this.refs.editorDialog.show({
+      editorDialogRef.current.show({
         value: target.attr('data-clipboard-text')
       });
     }
@@ -76,19 +112,19 @@ var ContextMenu = React.createClass({
       data.list.forEach(function (item) {
         item.selected = item.action == action;
       });
-      this.setState({});
+      setState(function (prev) { return Object.assign({}, prev); });
     }
-  },
-  getDialogElement: function () {
-    var self = this;
-    var data = self.state;
+  }
+
+  function getDialogElement() {
+    var data = stateRef.current;
     var list = data.list || [];
     var radio = data.radio;
     return (
       <div
-        onClick={self.onClick}
+        onClick={onClick}
         className={'w-ctx-menu ' + (data.className || '')}
-        onContextMenu={self.onClick}
+        onContextMenu={onClick}
         style={{
           left: data.left,
           top: data.top,
@@ -175,20 +211,14 @@ var ContextMenu = React.createClass({
         </ul>
       </div>
     );
-  },
-  show: function (data) {
-    data.visible = true;
-    this.setState(data);
-  },
-  hide: function () {
-    this.setState({ visible: false });
-  },
-  update: function () {
-    this.state.visible && this.setState({});
-  },
-  render: function () {
-    return <EditorDialog ref="editorDialog" />;
   }
+
+  return (
+    <>
+      <EditorDialog ref={editorDialogRef} />
+      {ReactDOM.createPortal(getDialogElement(), containerRef.current)}
+    </>
+  );
 });
 
 ContextMenu.util = util;

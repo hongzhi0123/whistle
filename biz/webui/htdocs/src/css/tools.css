@@ -210,6 +210,22 @@
   width: 905px;
 }
 
+.w-json-dialog .w-json-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 5px;
+  margin-bottom: 5px;
+}
+
+.w-json-dialog .w-json-dialog-header .w-json-bar {
+  position: static;
+}
+
+.w-json-dialog .w-json-dialog-header .close {
+  position: static;
+}
+
 .w-text-dialog textarea {
   width: 879px;
   border: 1px solid var(--c-border);
@@ -304,7 +320,7 @@
   vertical-align: middle;
 }
 
-.w-mock-dialog  .glyphicon-question-sign {
+.w-mock-dialog  .bi-question-circle {
   margin-right: 5px;
 }
 
@@ -473,7 +489,7 @@
   font-size: 13px;
 }
 
-.w-mock-dialog .w-mock-row .glyphicon-trash {
+.w-mock-dialog .w-mock-row .bi-trash {
   position: absolute;
   display: inline-block;
   width: 16px;
@@ -483,7 +499,7 @@
   cursor: pointer;
 }
 
-.w-mock-dialog .w-mock-row .glyphicon-trash:hover {
+.w-mock-dialog .w-mock-row .bi-trash:hover {
   color: var(--c-default);
 }
 
@@ -493,7 +509,7 @@
   width: 840px;
 }
 
-.w-com-params-editor .w-params-clear-btn .glyphicon-trash {
+.w-com-params-editor .w-params-clear-btn .bi-trash {
   width: 16px;
   margin-right: 0;
 }

@@ -1,14 +1,12 @@
 require('../css/filter-input.css');
 var util = require('./util');
 var React = require('react');
-var ReactDOM = require('react-dom');
 var $ = require('jquery');
 var storage = require('./storage');
 var win = require('./win');
 var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
 
-var findDOMNode = ReactDOM.findDOMNode;
 var MAX_LEN = 128;
 var TYPES = ['JSON', 'HTML', 'CSS', 'JS', 'Font', 'Img', 'Media', 'WS', 'Tunnel', 'Wasm', 'Mock', 'Rules', 'Import', 'Composer', 'Error', 'Other'];
 var TITLES = {
@@ -23,78 +21,68 @@ var TITLES = {
   Rules: 'Show requests matched rules'
 };
 
-var FilterInput = React.createClass({
-  getInitialState: function () {
-    var hintKey = this.props.hintKey;
-    this.allHintList = [];
-    if (hintKey) {
-      try {
-        var hintList = JSON.parse(storage.get(hintKey));
-        if (Array.isArray(hintList)) {
-          var map = {};
-          this.allHintList = hintList
-            .map(function (key) {
-              return typeof key === 'string' ? key.substring(0, MAX_LEN) : null;
-            })
-            .filter(function (key) {
-              if (!key || map[key]) {
-                return false;
-              }
-              map[key] = 1;
-              return true;
-            })
-            .slice(0, MAX_LEN);
+function initHintList(hintKey) {
+  if (!hintKey) {
+    return [];
+  }
+  try {
+    var hintList = JSON.parse(storage.get(hintKey));
+    if (Array.isArray(hintList)) {
+      var map = {};
+      return hintList
+        .map(function (key) {
+          return typeof key === 'string' ? key.substring(0, MAX_LEN) : null;
+        })
+        .filter(function (key) {
+          if (!key || map[key]) {
+            return false;
+          }
+          map[key] = 1;
+          return true;
+        })
+        .slice(0, MAX_LEN);
+    }
+  } catch (e) {}
+  return [];
+}
+
+var FilterInput = React.forwardRef(function FilterInput(props, ref) {
+  var inputRef = React.useRef(null);
+  var hintsRef = React.useRef(null);
+  var hintElemRef = React.useRef(null);
+  var allHintListRef = React.useRef(initHintList(props.hintKey));
+  var timerRef = React.useRef(null);
+  var propsRef = React.useRef(props);
+  propsRef.current = props;
+
+  var stateArr = React.useState({ hintList: [], filterType: '', filterText: '' });
+  var state = stateArr[0];
+  var setState = stateArr[1];
+  var stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  React.useImperativeHandle(ref, function () {
+    return {
+      focus: function () {
+        var input = inputRef.current;
+        if (input) {
+          input.select();
+          input.focus();
         }
-      } catch (e) {}
-    }
-    return { hintList: [], filterType: '' };
-  },
-  componentDidMount: function () {
-    var self = this;
-    self.hintElem = $(findDOMNode(this.refs.hints));
-    $(document.body).on('mousedown', function(e) {
-      if (self.state.hintList !== null && !$(e.target).closest('.w-filter-con').length) {
-        self.hideHints();
       }
-    });
-    var onFilterTypeChange = this.props.onFilterTypeChange;
-    if (typeof onFilterTypeChange === 'function') {
-      onFilterTypeChange(self.state.filterType);
-    }
-  },
-  focus: function() {
-    var input = findDOMNode(this.refs.input);
-    input.select();
-    input.focus();
-  },
-  addHint: function () {
-    var value = this.state.filterText;
-    value = value && value.trim();
-    if (value) {
-      var list = this.allHintList;
-      var index = list.indexOf(value);
-      if (index !== -1) {
-        list.splice(index, 1);
-      }
-      if (list.length > MAX_LEN) {
-        list.splice(0, 1);
-      }
-      list.push(value);
-      try {
-        storage.set(this.props.hintKey, JSON.stringify(list));
-      } catch (e) {}
-    }
-  },
-  filterHints: function (keyword) {
+    };
+  });
+
+  var filterHints = React.useCallback(function (keyword) {
     keyword = keyword ? keyword.trim() : '';
     var count = 10;
-    var addonHints = this.props.addonHints || [];
+    var addonHints = propsRef.current.addonHints || [];
     if (!keyword) {
-      return addonHints.concat(this.allHintList.slice(-count));
+      return addonHints.concat(allHintListRef.current.slice(-count));
     }
     addonHints = addonHints.slice(1);
     count += addonHints.length;
-    var allHintList = addonHints.concat(this.allHintList);
+    var allHintList = addonHints.concat(allHintListRef.current);
     var list = [];
     var lk = keyword.toLowerCase();
     var notColon = keyword.indexOf(':') === -1;
@@ -109,220 +97,272 @@ var FilterInput = React.createClass({
       }
     }
     return list;
-  },
-  onFilterChange: function (e) {
-    this.changeInput(e ? e.target.value : '');
-  },
-  changeInput: function (value) {
-    var self = this;
-    self.props.onChange && self.props.onChange(value);
-    var hintKey = self.props.hintKey;
-    hintKey && clearTimeout(self.timer);
-    this.state.filterText = value;
-    self.setState({ hintList: this.filterHints(value) }, function () {
-      if (hintKey) {
-        self.timer = setTimeout(this.addHint, 10000);
+  }, []);
+
+  var addHint = React.useCallback(function () {
+    var value = stateRef.current.filterText;
+    value = value && value.trim();
+    if (value) {
+      var list = allHintListRef.current;
+      var index = list.indexOf(value);
+      if (index !== -1) {
+        list.splice(index, 1);
       }
+      if (list.length > MAX_LEN) {
+        list.splice(0, 1);
+      }
+      list.push(value);
+      try {
+        storage.set(propsRef.current.hintKey, JSON.stringify(list));
+      } catch (e) {}
+    }
+  }, []);
+
+  var hideHints = React.useCallback(function () {
+    setState(function (prev) {
+      return { hintList: null, filterType: prev.filterType, filterText: prev.filterText };
     });
-  },
-  onClick: function (e) {
-    this.changeInput(e.target.title);
-    this.hideHints();
-  },
-  hideHints: function () {
-    this.setState({ hintList: null });
-    this.addHint();
-  },
-  showHints: function (e) {
-    var self = this;
-    if (!self.props.hintKey) {
+    addHint();
+  }, []);
+
+  var changeInput = React.useCallback(function (value) {
+    var curProps = propsRef.current;
+    curProps.onChange && curProps.onChange(value);
+    var hintKey = curProps.hintKey;
+    hintKey && clearTimeout(timerRef.current);
+    setState(function (prev) {
+      return { hintList: filterHints(value), filterType: prev.filterType, filterText: value };
+    });
+    if (hintKey) {
+      timerRef.current = setTimeout(addHint, 10000);
+    }
+  }, []);
+
+  var onFilterChange = React.useCallback(function (e) {
+    changeInput(e ? e.target.value : '');
+  }, []);
+
+  var onClick = React.useCallback(function (e) {
+    changeInput(e.target.title);
+    hideHints();
+  }, []);
+
+  var showHints = React.useCallback(function (e) {
+    if (!propsRef.current.hintKey) {
       return;
     }
-    self.setState({ hintList: this.filterHints(this.state.filterText) }, e && function() {
-      self.hintElem.scrollTop(1000000000);
+    var curText = stateRef.current.filterText;
+    setState(function (prev) {
+      return { hintList: filterHints(curText), filterType: prev.filterType, filterText: prev.filterText };
     });
-    var top = findDOMNode(self.refs.input).getBoundingClientRect().y - 130;
-    findDOMNode(self.refs.hints).style.setProperty('--h-hints', Math.max(Math.min(top, 360), 200) + 'px');
-  },
-  onFilterKeyDown: function (e) {
+    if (e) {
+      setTimeout(function () {
+        var $hints = hintElemRef.current;
+        if ($hints) {
+          $hints.scrollTop(1000000000);
+        }
+      }, 0);
+    }
+    var input = inputRef.current;
+    var hints = hintsRef.current;
+    if (input && hints) {
+      var top = input.getBoundingClientRect().y - 130;
+      hints.style.setProperty('--h-hints', Math.max(Math.min(top, 360), 200) + 'px');
+    }
+  }, []);
+
+  var clearFilterText = React.useCallback(function () {
+    propsRef.current.onChange && propsRef.current.onChange('');
+    var hintList = null;
+    if (document.activeElement === inputRef.current) {
+      hintList = filterHints();
+    }
+    var hasChanged = stateRef.current.filterText;
+    setState(function (prev) {
+      return { hintList: hintList, filterType: prev.filterType, filterText: '' };
+    });
+    if (hasChanged) {
+      setTimeout(function () { onFilterChange(); }, 0);
+    }
+  }, []);
+
+  var onFilterKeyDown = React.useCallback(function (e) {
+    var $hints = hintElemRef.current;
     var elem;
     if (e.keyCode === 27) {
-      var hintList = this.state.hintList;
+      var hintList = stateRef.current.hintList;
       if (hintList === null) {
-        this.showHints();
+        showHints();
       } else {
-        this.hideHints();
+        hideHints();
       }
     } else if (e.keyCode === 38) {
-      // up
-      elem = this.hintElem.find('.w-active');
-      if (this.state.hintList === null) {
-        this.showHints();
+      elem = $hints && $hints.find('.w-active');
+      if (stateRef.current.hintList === null) {
+        showHints();
       }
-      if (elem.length) {
+      if (elem && elem.length) {
         elem.removeClass('w-active');
         elem = elem.prev('li').addClass('w-active');
       }
-
-      if (!elem.length) {
-        elem = this.hintElem.find('li:last');
-        elem.addClass('w-active');
+      if (!elem || !elem.length) {
+        elem = $hints && $hints.find('li:last');
+        if (elem) { elem.addClass('w-active'); }
       }
-      util.ensureVisible(elem, this.hintElem);
+      if (elem) { util.ensureVisible(elem, $hints); }
       e.preventDefault();
     } else if (e.keyCode === 40) {
-      // down
-      elem = this.hintElem.find('.w-active');
-      if (this.state.hintList === null) {
-        this.showHints();
+      elem = $hints && $hints.find('.w-active');
+      if (stateRef.current.hintList === null) {
+        showHints();
       }
-      if (elem.length) {
+      if (elem && elem.length) {
         elem.removeClass('w-active');
         elem = elem.next('li').addClass('w-active');
       }
-
-      if (!elem.length) {
-        elem = this.hintElem.find('li:first');
-        elem.addClass('w-active');
+      if (!elem || !elem.length) {
+        elem = $hints && $hints.find('li:first');
+        if (elem) { elem.addClass('w-active'); }
       }
-      util.ensureVisible(elem, this.hintElem);
+      if (elem) { util.ensureVisible(elem, $hints); }
       e.preventDefault();
     } else if (e.keyCode === 13) {
-      elem = this.hintElem.find('.w-active');
-      var value = elem.attr('title');
+      elem = $hints && $hints.find('.w-active');
+      var value = elem && elem.attr('title');
       if (value) {
-        this.changeInput(value);
-        this.hideHints();
+        changeInput(value);
+        hideHints();
       }
     } else if (e.ctrlKey || e.metaKey) {
       if (e.keyCode == 68) {
-        this.clearFilterText();
+        clearFilterText();
         e.preventDefault();
         e.stopPropagation();
       } else if (e.keyCode == 88) {
         e.stopPropagation();
       }
     }
-    if (typeof this.props.onKeyDown === 'function') {
-      this.props.onKeyDown(e);
+    if (typeof propsRef.current.onKeyDown === 'function') {
+      propsRef.current.onKeyDown(e);
     }
-  },
-  clear: function () {
-    var self = this;
+  }, []);
+
+  var clear = React.useCallback(function () {
     win.confirm('Confirm to clear history?', function (sure) {
       if (sure) {
-        storage.set(self.props.hintKey, '');
-        self.allHintList = [];
-        self.hideHints();
+        storage.set(propsRef.current.hintKey, '');
+        allHintListRef.current = [];
+        hideHints();
       }
     });
-  },
-  clearFilterText: function () {
-    this.props.onChange && this.props.onChange('');
-    var hintList = null;
-    if (document.activeElement === findDOMNode(this.refs.input)) {
-      hintList = this.filterHints();
-    }
-    var hasChanged = this.state.filterText;
-    var self = this;
-    this.setState({ filterText: '', hintList: hintList }, function() {
-      if (hasChanged) {
-        self.onFilterChange();
-      }
-    });
-  },
-  handleFilterType: function (e) {
+  }, []);
+
+  var handleFilterType = React.useCallback(function (e) {
     var target = e.target;
     if (target.nodeName !== 'SPAN') {
       return;
     }
     var type = target.textContent;
     var filterType = type === 'All' ? '' : type;
-    if (filterType === this.state.filterType) {
+    if (filterType === stateRef.current.filterType) {
       return;
     }
-    this.setState({ filterType: filterType });
-    this.props.onFilterTypeChange(filterType);
-  },
-  renderTypes: function () {
-    var filterType = this.state.filterType;
-    if (TYPES.indexOf(filterType) === -1) {
-      filterType = '';
-    }
-    return (
-      <div className="w-filter-type-bar" onClick={this.handleFilterType} onMouseDown={util.preventBlur}>
-        <span className={filterType ? undefined : 'w-active'}>All</span>
-        {TYPES.map(function (type) {
-          return <span key={type} title={TITLES[type] || type} className={filterType === type ? 'w-active' : undefined}>{type}</span>;
-        })}
-      </div>
-    );
-  },
-  render: function () {
-    var self = this;
-    var props = self.props;
-    var filterText = self.state.filterText || '';
-    var hintKey = props.hintKey;
-    var hintList = self.state.hintList;
-    var addonHints = props.addonHints || [];
-    var showTypes = typeof props.onFilterTypeChange === 'function';
+    setState(function (prev) {
+      return { hintList: prev.hintList, filterType: filterType, filterText: prev.filterText };
+    });
+    propsRef.current.onFilterTypeChange(filterType);
+  }, []);
 
-    return (
-      <div className={'w-filter-con' + (showTypes ? ' w-filter-show-types' : '')} style={props.wStyle}>
-        {hintKey ? (
-          <div
-            className="w-filter-hint"
-            style={{ display: hintList && hintList.length ? '' : 'none' }}
-            onMouseDown={util.preventBlur}
-          >
-            <div className="w-filter-bar">
-              <a onClick={this.clear}>
-                <Icon name="trash" />
-                Clear history
-              </a>
-              <CloseBtn onClick={self.hideHints} />
-            </div>
-            <ul ref="hints">
-              {hintList &&
-                hintList.map(function (key) {
-                  var title = key;
-                  if (addonHints.indexOf(key) !== -1) {
-                    title = key.substring(0, key.indexOf(':') + 1);
-                  }
-                  return (
-                    <li key={key} onClick={self.onClick} title={title}>
-                      {key}
-                    </li>
-                  );
-                })}
-            </ul>
-          </div>
-        ) : undefined}
-        {showTypes ? self.renderTypes() : undefined}
-        <input
-          type="text"
-          ref="input"
-          value={filterText}
-          onChange={self.onFilterChange}
-          onKeyDown={self.onFilterKeyDown}
-          onFocus={self.showHints}
-          onDoubleClick={self.showHints}
-          onBlur={self.hideHints}
-          className="w-filter-input"
-          maxLength={MAX_LEN}
-          placeholder={'Type filter text' + (props.placeholder || '')}
-        />
-        <button
-          onMouseDown={util.preventBlur}
-          onClick={self.clearFilterText}
-          style={{ display: self.state.filterText ? 'block' : 'none' }}
-          type="button"
-          className="close w-clear-input"
-          title="Ctrl[Command]+D"
-        >&times;</button>
-      </div>
-    );
+  // set up hintElem jQuery ref and global mousedown handler
+  React.useEffect(function () {
+    hintElemRef.current = $(hintsRef.current);
+    var handler = function (e) {
+      if (stateRef.current.hintList !== null && !$(e.target).closest('.w-filter-con').length) {
+        hideHints();
+      }
+    };
+    $(document.body).on('mousedown', handler);
+    var onFilterTypeChange = propsRef.current.onFilterTypeChange;
+    if (typeof onFilterTypeChange === 'function') {
+      onFilterTypeChange(stateRef.current.filterType);
+    }
+    return function () {
+      $(document.body).off('mousedown', handler);
+    };
+  }, []);
+
+  var filterText = state.filterText || '';
+  var hintKey = props.hintKey;
+  var hintList = state.hintList;
+  var addonHints = props.addonHints || [];
+  var showTypes = typeof props.onFilterTypeChange === 'function';
+  var filterType = state.filterType;
+  if (TYPES.indexOf(filterType) === -1) {
+    filterType = '';
   }
+
+  return (
+    <div className={'w-filter-con' + (showTypes ? ' w-filter-show-types' : '')} style={props.wStyle}>
+      {hintKey ? (
+        <div
+          className="w-filter-hint"
+          style={{ display: hintList && hintList.length ? '' : 'none' }}
+          onMouseDown={util.preventBlur}
+        >
+          <div className="w-filter-bar">
+            <a onClick={clear}>
+              <Icon name="trash" />
+              Clear history
+            </a>
+            <CloseBtn onClick={hideHints} />
+          </div>
+          <ul ref={hintsRef}>
+            {hintList &&
+              hintList.map(function (key) {
+                var title = key;
+                if (addonHints.indexOf(key) !== -1) {
+                  title = key.substring(0, key.indexOf(':') + 1);
+                }
+                return (
+                  <li key={key} onClick={onClick} title={title}>
+                    {key}
+                  </li>
+                );
+              })}
+          </ul>
+        </div>
+      ) : undefined}
+      {showTypes ? (
+        <div className="w-filter-type-bar" onClick={handleFilterType} onMouseDown={util.preventBlur}>
+          <span className={filterType ? undefined : 'w-active'}>All</span>
+          {TYPES.map(function (type) {
+            return <span key={type} title={TITLES[type] || type} className={filterType === type ? 'w-active' : undefined}>{type}</span>;
+          })}
+        </div>
+      ) : undefined}
+      <input
+        type="text"
+        ref={inputRef}
+        value={filterText}
+        onChange={onFilterChange}
+        onKeyDown={onFilterKeyDown}
+        onFocus={showHints}
+        onDoubleClick={showHints}
+        onBlur={hideHints}
+        className="w-filter-input"
+        maxLength={MAX_LEN}
+        placeholder={'Type filter text' + (props.placeholder || '')}
+      />
+      <button
+        onMouseDown={util.preventBlur}
+        onClick={clearFilterText}
+        style={{ display: state.filterText ? 'block' : 'none' }}
+        type="button"
+        className="close w-clear-input"
+        title="Ctrl[Command]+D"
+      >&times;</button>
+    </div>
+  );
 });
 
 module.exports = FilterInput;
