@@ -10,7 +10,7 @@
   width: 50px;
   position: relative;
 }
-.w-req-data-ctn .order .glyphicon {
+.w-req-data-ctn .order .bi {
   font-size: 6px;
   position: absolute;
   top: 2px;
@@ -145,7 +145,7 @@
   color: var(--c-active) !important;
 }
 
-.w-req-data-list .tree-leaf .glyphicon {
+.w-req-data-list .tree-leaf .bi {
   color: var(--c-thin) !important;
   font-size: 12px;
   display: inline-block;
@@ -269,10 +269,10 @@
 .w-spinner span {
   display: block;
 }
-.w-spinner .glyphicon-triangle-top.spinner-desc {
+.w-spinner .bi-caret-up-fill.spinner-desc {
   visibility: hidden;
 }
-.w-spinner .glyphicon-triangle-bottom.spinner-asc {
+.w-spinner .bi-caret-down-fill.spinner-asc {
   visibility: hidden;
 }
 
@@ -397,7 +397,7 @@
   opacity: 1;
 }
 
-.w-back-to-the-bottom .glyphicon {
+.w-back-to-the-bottom .bi {
   margin: 0!important;
 }
 
